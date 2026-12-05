@@ -1,0 +1,195 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keys carry their Android key code in android:tag; "r" marks keys that repeat while held. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fitsSystemWindows="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:scrollbars="none">
+
+        <LinearLayout
+            android:id="@+id/tvBar"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal" />
+    </HorizontalScrollView>
+
+    <TextView
+        android:id="@+id/status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center"
+        android:minHeight="40dp"
+        android:textColor="@color/muted"
+        android:textSize="14sp" />
+
+    <Space
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            style="@style/Key"
+            android:background="@drawable/btn_power"
+            android:contentDescription="@string/power"
+            android:tag="26"
+            android:text="⏻" />
+
+        <Button
+            style="@style/Key"
+            android:contentDescription="@string/input"
+            android:tag="178"
+            android:text="⇥"
+            android:textSize="20sp" />
+
+        <Button
+            style="@style/Key"
+            android:contentDescription="@string/settings"
+            android:tag="176"
+            android:text="⚙" />
+
+        <Button
+            android:id="@+id/keyboard"
+            style="@style/Key"
+            android:contentDescription="@string/keyboard"
+            android:text="⌨" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="260dp"
+        android:layout_height="260dp"
+        android:layout_marginTop="16dp"
+        android:layout_marginBottom="16dp"
+        android:background="@drawable/dpad_ring">
+
+        <Button
+            style="@style/Arrow"
+            android:layout_width="88dp"
+            android:layout_height="80dp"
+            android:layout_gravity="top|center_horizontal"
+            android:contentDescription="@string/up"
+            android:tag="19r"
+            android:text="▲" />
+
+        <Button
+            style="@style/Arrow"
+            android:layout_width="88dp"
+            android:layout_height="80dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:contentDescription="@string/down"
+            android:tag="20r"
+            android:text="▼" />
+
+        <Button
+            style="@style/Arrow"
+            android:layout_width="80dp"
+            android:layout_height="88dp"
+            android:layout_gravity="start|center_vertical"
+            android:contentDescription="@string/left"
+            android:tag="21r"
+            android:text="◀" />
+
+        <Button
+            style="@style/Arrow"
+            android:layout_width="80dp"
+            android:layout_height="88dp"
+            android:layout_gravity="end|center_vertical"
+            android:contentDescription="@string/right"
+            android:tag="22r"
+            android:text="▶" />
+
+        <Button
+            style="@style/Key"
+            android:layout_width="96dp"
+            android:layout_height="96dp"
+            android:layout_gravity="center"
+            android:layout_margin="0dp"
+            android:background="@drawable/btn_ok"
+            android:contentDescription="@string/ok"
+            android:tag="23"
+            android:text="OK"
+            android:textSize="20sp" />
+    </FrameLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            style="@style/Key"
+            android:contentDescription="@string/back"
+            android:tag="4"
+            android:text="↩" />
+
+        <Button
+            style="@style/Key"
+            android:contentDescription="@string/home"
+            android:tag="3"
+            android:text="⌂"
+            android:textSize="26sp" />
+
+        <Button
+            style="@style/Key"
+            android:contentDescription="@string/play_pause"
+            android:tag="85"
+            android:text="⏯" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <Button
+            style="@style/Key"
+            android:layout_width="88dp"
+            android:background="@drawable/btn_pill"
+            android:contentDescription="@string/volume_down"
+            android:tag="25r"
+            android:text="−" />
+
+        <Button
+            android:id="@+id/mute"
+            style="@style/Key"
+            android:contentDescription="@string/mute"
+            android:tag="164"
+            android:text="🔇"
+            android:textSize="18sp" />
+
+        <Button
+            style="@style/Key"
+            android:layout_width="88dp"
+            android:background="@drawable/btn_pill"
+            android:contentDescription="@string/volume_up"
+            android:tag="24r"
+            android:text="+" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/volume"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:minHeight="20dp"
+        android:textColor="@color/muted"
+        android:textSize="13sp" />
+
+    <Space
+        android:layout_width="1dp"
+        android:layout_height="0dp"
+        android:layout_weight="1" />
+</LinearLayout>

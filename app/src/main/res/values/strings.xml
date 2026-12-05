@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV Remote</string>
+    <string name="power">Power</string>
+    <string name="input">Input</string>
+    <string name="settings">Settings</string>
+    <string name="keyboard">Keyboard</string>
+    <string name="up">Up</string>
+    <string name="down">Down</string>
+    <string name="left">Left</string>
+    <string name="right">Right</string>
+    <string name="ok">OK</string>
+    <string name="back">Back</string>
+    <string name="home">Home</string>
+    <string name="play_pause">Play/Pause</string>
+    <string name="volume_down">Volume down</string>
+    <string name="volume_up">Volume up</string>
+    <string name="mute">Mute</string>
+    <string name="add_tv">Add TV</string>
+
+    <string name="status_no_tv">Tap + to add a TV.</string>
+    <string name="status_connecting">Connecting to %1$s…</string>
+    <string name="status_connected">%1$s connected</string>
+    <string name="status_off">%1$s is in standby</string>
+    <string name="status_unreachable">%1$s not reachable. Is it on and in this Wi-Fi?</string>
+    <string name="status_not_paired">%1$s is not paired. Tap its name to pair.</string>
+    <string name="status_pairing">Pairing with %1$s… look at the TV.</string>
+    <string name="volume_level">Volume %1$d</string>
+    <string name="volume_muted">Muted</string>
+
+    <string name="find_title">Add a TV</string>
+    <string name="find_searching">Searching the Wi-Fi… TVs appear here.</string>
+    <string name="find_manual">Enter IP address</string>
+    <string name="manual_title">TV IP address</string>
+    <string name="name_title">Name for this TV</string>
+    <string name="pair_title">Pair with %1$s</string>
+    <string name="pair_message">Type the 6-character code shown on the TV.</string>
+    <string name="pair_wrong">That code didn\'t match. Try again.</string>
+    <string name="pair_failed">Pairing failed: %1$s</string>
+    <string name="pair_done">%1$s paired</string>
+    <string name="tv_menu_pair">Pair again</string>
+    <string name="tv_menu_rename">Rename</string>
+    <string name="tv_menu_remove">Remove</string>
+    <string name="text_title">Type on the TV</string>
+    <string name="text_send">Send</string>
+    <string name="text_enter">Send + Enter</string>
+    <string name="cancel">Cancel</string>
+    <string name="save">Save</string>
+    <string name="not_connected">Not connected</string>
+</resources>

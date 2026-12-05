@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">TV-Fernbedienung</string>
+    <string name="power">Ein/Aus</string>
+    <string name="input">Quelle</string>
+    <string name="settings">Einstellungen</string>
+    <string name="keyboard">Tastatur</string>
+    <string name="up">Hoch</string>
+    <string name="down">Runter</string>
+    <string name="left">Links</string>
+    <string name="right">Rechts</string>
+    <string name="ok">OK</string>
+    <string name="back">Zurück</string>
+    <string name="home">Startseite</string>
+    <string name="play_pause">Wiedergabe/Pause</string>
+    <string name="volume_down">Leiser</string>
+    <string name="volume_up">Lauter</string>
+    <string name="mute">Stumm</string>
+    <string name="add_tv">Fernseher hinzufügen</string>
+
+    <string name="status_no_tv">Tippe auf +, um einen Fernseher hinzuzufügen.</string>
+    <string name="status_connecting">Verbinde mit %1$s…</string>
+    <string name="status_connected">%1$s verbunden</string>
+    <string name="status_off">%1$s ist im Standby</string>
+    <string name="status_unreachable">%1$s nicht erreichbar. Ist er an und im selben WLAN?</string>
+    <string name="status_not_paired">%1$s ist nicht gekoppelt. Tippe auf den Namen zum Koppeln.</string>
+    <string name="status_pairing">Kopple mit %1$s… schau auf den Bildschirm.</string>
+    <string name="volume_level">Lautstärke %1$d</string>
+    <string name="volume_muted">Stumm</string>
+
+    <string name="find_title">Fernseher hinzufügen</string>
+    <string name="find_searching">Suche im WLAN… gefundene Geräte erscheinen hier.</string>
+    <string name="find_manual">IP-Adresse eingeben</string>
+    <string name="manual_title">IP-Adresse des Fernsehers</string>
+    <string name="name_title">Name für diesen Fernseher</string>
+    <string name="pair_title">Mit %1$s koppeln</string>
+    <string name="pair_message">Gib den 6-stelligen Code vom Bildschirm ein.</string>
+    <string name="pair_wrong">Der Code passt nicht. Bitte nochmal.</string>
+    <string name="pair_failed">Koppeln fehlgeschlagen: %1$s</string>
+    <string name="pair_done">%1$s gekoppelt</string>
+    <string name="tv_menu_pair">Neu koppeln</string>
+    <string name="tv_menu_rename">Umbenennen</string>
+    <string name="tv_menu_remove">Entfernen</string>
+    <string name="text_title">Auf dem Fernseher tippen</string>
+    <string name="text_send">Senden</string>
+    <string name="text_enter">Senden + Enter</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="save">Speichern</string>
+    <string name="not_connected">Nicht verbunden</string>
+</resources>

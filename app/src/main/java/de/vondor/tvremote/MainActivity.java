@@ -1,0 +1,604 @@
+package de.vondor.tvremote;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
+import android.text.InputFilter;
+import android.text.InputType;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.ArrayAdapter;
+import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.io.IOException;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * The remote. All network work runs on one background thread ({@link #net}), so
+ * sends keep their order; everything that touches views runs on the main thread.
+ */
+public class MainActivity extends Activity {
+    private static final long REPEAT_DELAY_MS = 400, REPEAT_INTERVAL_MS = 110;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService net = Executors.newSingleThreadExecutor();
+
+    private Devices devices;
+    private Discovery discovery;
+    private LinearLayout tvBar;
+    private TextView status, volume;
+
+    // Only touched on the net thread.
+    private Identity identity;
+    private RemoteConnection conn;
+    private Pairing pairing;
+    /** Bumped on every (re)connect; callbacks from an older connection are ignored. */
+    private volatile int generation;
+    private volatile boolean started;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setContentView(R.layout.activity_main);
+        devices = new Devices(this);
+        discovery = new Discovery(this);
+        tvBar = findViewById(R.id.tvBar);
+        status = findViewById(R.id.status);
+        volume = findViewById(R.id.volume);
+        wireKeys(findViewById(R.id.root));
+        findViewById(R.id.keyboard).setOnClickListener(v -> {
+            haptic(v);
+            showTextDialog();
+        });
+        buildTvBar();
+    }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        started = true;
+        connect();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        started = false;
+        generation++;
+        net.execute(this::closeConnection);
+        discovery.stop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        net.shutdown();
+    }
+
+    // ---- keys ----
+
+    private void wireKeys(View v) {
+        if (v instanceof ViewGroup) {
+            ViewGroup g = (ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) wireKeys(g.getChildAt(i));
+            return;
+        }
+        Object tag = v.getTag();
+        if (!(tag instanceof String)) return;
+        String t = (String) tag;
+        boolean repeat = t.endsWith("r");
+        int code = Integer.parseInt(repeat ? t.substring(0, t.length() - 1) : t);
+        if (repeat) {
+            v.setOnTouchListener(new RepeatListener(code));
+        } else {
+            v.setOnClickListener(b -> {
+                haptic(b);
+                sendKey(code);
+            });
+        }
+    }
+
+    /** Sends the key on press, then again every {@link #REPEAT_INTERVAL_MS} while held. */
+    private final class RepeatListener implements View.OnTouchListener {
+        private final int code;
+        private final Runnable tick = new Runnable() {
+            @Override
+            public void run() {
+                sendKey(code);
+                main.postDelayed(this, REPEAT_INTERVAL_MS);
+            }
+        };
+
+        RepeatListener(int code) {
+            this.code = code;
+        }
+
+        @Override
+        public boolean onTouch(View v, MotionEvent e) {
+            switch (e.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    v.setPressed(true);
+                    haptic(v);
+                    sendKey(code);
+                    main.postDelayed(tick, REPEAT_DELAY_MS);
+                    return true;
+                case MotionEvent.ACTION_UP:
+                    v.performClick();
+                    // fall through
+                case MotionEvent.ACTION_CANCEL:
+                    v.setPressed(false);
+                    main.removeCallbacks(tick);
+                    return true;
+                default:
+                    return true;
+            }
+        }
+    }
+
+    /** The phone's own volume buttons control the TV while the app is open. */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        if ((k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) && currentPaired()) {
+            if (e.getAction() == KeyEvent.ACTION_DOWN) sendKey(k);
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
+
+    private boolean currentPaired() {
+        Devices.Tv tv = devices.current();
+        return tv != null && tv.paired();
+    }
+
+    private void haptic(View v) {
+        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+    }
+
+    private void sendKey(int code) {
+        if (!currentPaired()) {
+            showStatus();
+            return;
+        }
+        send(c -> c.key(code));
+    }
+
+    private interface Command {
+        void run(RemoteConnection c) throws IOException;
+    }
+
+    /** Runs a command on the net thread, reconnecting once if the connection dropped. */
+    private void send(Command cmd) {
+        net.execute(() -> {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    if (conn == null || !conn.isOpen()) openConnection(generation);
+                    if (conn == null) return;
+                    cmd.run(conn);
+                    return;
+                } catch (IOException e) {
+                    closeConnection();
+                }
+            }
+        });
+    }
+
+    // ---- connection ----
+
+    private void connect() {
+        int gen = ++generation;
+        showStatus();
+        net.execute(() -> {
+            closeConnection();
+            if (started) openConnection(gen);
+        });
+    }
+
+    /** Net thread only. Leaves {@link #conn} null on failure and reports why. */
+    private void openConnection(int gen) {
+        Devices.Tv tv = devices.current();
+        if (tv == null || !tv.paired() || gen != generation) return;
+        main.post(() -> setStatus(getString(R.string.status_connecting, tv.name)));
+        try {
+            conn = RemoteConnection.open(identity().socketFactory(tv.pin), tv.host, Build.MODEL,
+                    Build.MANUFACTURER, new ConnListener(gen, tv));
+        } catch (RemoteConnection.NotPairedException e) {
+            main.post(() -> {
+                tv.pin = null;
+                devices.save();
+                buildTvBar();
+                showStatus();
+            });
+        } catch (Exception e) {
+            main.post(() -> {
+                if (gen == generation) setStatus(getString(R.string.status_unreachable, tv.name));
+            });
+        }
+    }
+
+    private void closeConnection() {
+        if (conn != null) conn.close();
+        conn = null;
+    }
+
+    private Identity identity() throws Exception {
+        if (identity == null) identity = Identity.loadOrCreate(getFilesDir());
+        return identity;
+    }
+
+    private final class ConnListener implements RemoteConnection.Listener {
+        private final int gen;
+        private final Devices.Tv tv;
+
+        ConnListener(int gen, Devices.Tv tv) {
+            this.gen = gen;
+            this.tv = tv;
+        }
+
+        private void ui(Runnable r) {
+            main.post(() -> {
+                if (gen == generation) r.run();
+            });
+        }
+
+        @Override
+        public void onReady() {
+            ui(() -> setStatus(getString(R.string.status_connected, tv.name)));
+        }
+
+        @Override
+        public void onPower(boolean on) {
+            ui(() -> setStatus(getString(on ? R.string.status_connected : R.string.status_off, tv.name)));
+        }
+
+        @Override
+        public void onVolume(int level, int max, boolean muted) {
+            ui(() -> volume.setText(muted ? getString(R.string.volume_muted)
+                    : getString(R.string.volume_level, level)));
+        }
+
+        @Override
+        public void onApp(String packageName) {
+        }
+
+        @Override
+        public void onClosed(Exception cause) {
+            if (cause instanceof RemoteConnection.NotPairedException) {
+                ui(() -> {
+                    tv.pin = null;
+                    devices.save();
+                    buildTvBar();
+                    showStatus();
+                });
+            } else {
+                // Reconnects on the next key press; just say so.
+                ui(() -> {
+                    if (started) setStatus(getString(R.string.not_connected));
+                    volume.setText("");
+                });
+            }
+        }
+    }
+
+    private void showStatus() {
+        Devices.Tv tv = devices.current();
+        if (tv == null) setStatus(getString(R.string.status_no_tv));
+        else if (!tv.paired()) setStatus(getString(R.string.status_not_paired, tv.name));
+        else setStatus(getString(R.string.status_connecting, tv.name));
+        volume.setText("");
+    }
+
+    private void setStatus(String s) {
+        status.setText(s);
+    }
+
+    // ---- TV bar ----
+
+    private void buildTvBar() {
+        tvBar.removeAllViews();
+        for (int i = 0; i < devices.list.size(); i++) {
+            Devices.Tv tv = devices.list.get(i);
+            int index = i;
+            TextView chip = chip(tv.paired() ? tv.name : tv.name + " •");
+            chip.setSelected(i == devices.selected);
+            chip.setOnClickListener(v -> {
+                haptic(v);
+                if (index == devices.selected && !tv.paired()) {
+                    startPairing(tv);
+                } else if (index != devices.selected) {
+                    devices.selected = index;
+                    devices.save();
+                    buildTvBar();
+                    connect();
+                    if (!tv.paired()) startPairing(tv);
+                }
+            });
+            chip.setOnLongClickListener(v -> {
+                showTvMenu(tv);
+                return true;
+            });
+            tvBar.addView(chip);
+        }
+        TextView add = chip("+");
+        add.setContentDescription(getString(R.string.add_tv));
+        add.setOnClickListener(v -> showFindDialog());
+        tvBar.addView(add);
+    }
+
+    private TextView chip(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(getColor(R.color.text));
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        t.setBackgroundResource(R.drawable.chip);
+        int h = dp(18), v = dp(10);
+        t.setPadding(h, v, h, v);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(dp(8));
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private void showTvMenu(Devices.Tv tv) {
+        String[] items = {getString(R.string.tv_menu_pair), getString(R.string.tv_menu_rename),
+                getString(R.string.tv_menu_remove)};
+        new AlertDialog.Builder(this)
+                .setTitle(tv.name + "  ·  " + tv.host)
+                .setItems(items, (d, which) -> {
+                    if (which == 0) {
+                        devices.selected = devices.list.indexOf(tv);
+                        devices.save();
+                        buildTvBar();
+                        startPairing(tv);
+                    } else if (which == 1) {
+                        askText(getString(R.string.name_title), tv.name, InputType.TYPE_CLASS_TEXT, name -> {
+                            tv.name = name;
+                            devices.save();
+                            buildTvBar();
+                            showStatus();
+                        });
+                    } else {
+                        devices.list.remove(tv);
+                        devices.selected = 0;
+                        devices.save();
+                        buildTvBar();
+                        connect();
+                    }
+                })
+                .show();
+    }
+
+    // ---- adding a TV ----
+
+    private void showFindDialog() {
+        List<String> labels = new ArrayList<>();
+        List<String[]> found = new ArrayList<>();
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.find_title)
+                .setMessage(R.string.find_searching)
+                .setAdapter(adapter, null)
+                .setNeutralButton(R.string.find_manual, (d, w) -> askText(getString(R.string.manual_title),
+                        "192.168.", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
+                        host -> askName(host, host)))
+                .setNegativeButton(R.string.cancel, null)
+                .setOnDismissListener(d -> discovery.stop())
+                .create();
+        dialog.getListView().setOnItemClickListener((p, v, pos, id) -> {
+            dialog.dismiss();
+            String[] f = found.get(pos);
+            askName(f[0], f[1]);
+        });
+        dialog.show();
+        discovery.start((name, host) -> {
+            for (String[] f : found) if (f[1].equals(host)) return;
+            found.add(new String[] {name, host});
+            Devices.Tv known = devices.byHost(host);
+            labels.add(name + "\n" + host + (known != null ? "  ✓ " + known.name : ""));
+            adapter.notifyDataSetChanged();
+        });
+    }
+
+    private void askName(String suggested, String host) {
+        askText(getString(R.string.name_title), suggested, InputType.TYPE_CLASS_TEXT, name -> {
+            Devices.Tv tv = devices.byHost(host);
+            if (tv == null) {
+                tv = new Devices.Tv(name, host, null);
+                devices.list.add(tv);
+            } else {
+                tv.name = name;
+            }
+            devices.selected = devices.list.indexOf(tv);
+            devices.save();
+            buildTvBar();
+            connect();
+            if (!tv.paired()) startPairing(tv);
+        });
+    }
+
+    // ---- pairing ----
+
+    private void startPairing(Devices.Tv tv) {
+        setStatus(getString(R.string.status_pairing, tv.name));
+        net.execute(() -> {
+            closeConnection();
+            if (pairing != null) pairing.close();
+            try {
+                Identity id = identity();
+                pairing = Pairing.start(id.socketFactory(null), tv.host, id.publicKey(), Build.MODEL);
+                main.post(() -> askCode(tv));
+            } catch (Exception e) {
+                pairing = null;
+                main.post(() -> setStatus(getString(R.string.pair_failed, describe(e))));
+            }
+        });
+    }
+
+    private void askCode(Devices.Tv tv) {
+        EditText code = new EditText(this);
+        code.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS
+                | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+        code.setFilters(new InputFilter[] {new InputFilter.AllCaps(), new InputFilter.LengthFilter(6)});
+        code.setGravity(Gravity.CENTER);
+        code.setTextSize(TypedValue.COMPLEX_UNIT_SP, 28);
+        code.setLetterSpacing(0.3f);
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.pair_title, tv.name))
+                .setMessage(R.string.pair_message)
+                .setView(padded(code))
+                .setPositiveButton(R.string.ok, (di, w) -> finishPairing(tv, code.getText().toString()))
+                .setNegativeButton(R.string.cancel, (di, w) -> cancelPairing())
+                .setOnCancelListener(di -> cancelPairing())
+                .create();
+        code.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (s.length() == 6 && d.isShowing()) {
+                    d.dismiss();
+                    finishPairing(tv, s.toString());
+                }
+            }
+        });
+        showWithKeyboard(d, code);
+    }
+
+    private void finishPairing(Devices.Tv tv, String code) {
+        net.execute(() -> {
+            Pairing p = pairing;
+            pairing = null;
+            if (p == null) return;
+            try {
+                X509Certificate cert = p.finish(code);
+                String pin = Identity.fingerprint(cert);
+                main.post(() -> {
+                    tv.pin = pin;
+                    devices.save();
+                    buildTvBar();
+                    Toast.makeText(this, getString(R.string.pair_done, tv.name), Toast.LENGTH_SHORT).show();
+                    connect();
+                });
+            } catch (Pairing.PairingException e) {
+                main.post(() -> {
+                    if (e.wrongCode) {
+                        Toast.makeText(this, R.string.pair_wrong, Toast.LENGTH_LONG).show();
+                        startPairing(tv);
+                    } else {
+                        setStatus(getString(R.string.pair_failed, describe(e)));
+                    }
+                });
+            } catch (Exception e) {
+                main.post(() -> setStatus(getString(R.string.pair_failed, describe(e))));
+            } finally {
+                p.close();
+            }
+        });
+    }
+
+    private void cancelPairing() {
+        net.execute(() -> {
+            if (pairing != null) pairing.close();
+            pairing = null;
+        });
+        main.post(this::connect);
+    }
+
+    // ---- typing ----
+
+    private void showTextDialog() {
+        if (!currentPaired()) {
+            showStatus();
+            return;
+        }
+        EditText text = new EditText(this);
+        text.setInputType(InputType.TYPE_CLASS_TEXT);
+        text.setSingleLine(true);
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(R.string.text_title)
+                .setView(padded(text))
+                .setPositiveButton(R.string.text_enter, (di, w) -> sendText(text.getText().toString(), true))
+                .setNeutralButton(R.string.text_send, (di, w) -> sendText(text.getText().toString(), false))
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+        showWithKeyboard(d, text);
+    }
+
+    private void sendText(String s, boolean enter) {
+        if (s.isEmpty() && !enter) return;
+        send(c -> {
+            if (!s.isEmpty()) c.text(s);
+            if (enter) c.key(KeyEvent.KEYCODE_ENTER);
+        });
+    }
+
+    // ---- helpers ----
+
+    private interface TextResult {
+        void accept(String s);
+    }
+
+    private void askText(String title, String initial, int inputType, TextResult result) {
+        EditText e = new EditText(this);
+        e.setInputType(inputType);
+        e.setSingleLine(true);
+        e.setText(initial);
+        e.setSelection(e.getText().length());
+        AlertDialog d = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(padded(e))
+                .setPositiveButton(R.string.save, (di, w) -> {
+                    String s = e.getText().toString().trim();
+                    if (!s.isEmpty()) result.accept(s);
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .create();
+        showWithKeyboard(d, e);
+    }
+
+    private void showWithKeyboard(AlertDialog d, EditText e) {
+        if (d.getWindow() != null) {
+            d.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
+        }
+        d.show();
+        e.requestFocus();
+    }
+
+    private View padded(View v) {
+        FrameLayout f = new FrameLayout(this);
+        int p = dp(20);
+        f.setPadding(p, dp(8), p, 0);
+        f.addView(v);
+        return f;
+    }
+
+    private int dp(int v) {
+        return Math.round(v * getResources().getDisplayMetrics().density);
+    }
+
+    private static String describe(Exception e) {
+        String m = e.getMessage();
+        return m != null ? m : e.getClass().getSimpleName();
+    }
+}
