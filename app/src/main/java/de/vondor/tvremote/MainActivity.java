@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
     private static final long REPEAT_DELAY_MS = 400, REPEAT_INTERVAL_MS = 110;
+    private static final long RECONNECT_MIN_MS = 1000, RECONNECT_MAX_MS = 30000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
@@ -60,6 +61,12 @@ public class MainActivity extends Activity {
     private Pairing pairing;
     /** Bumped on every (re)connect; callbacks from an older connection are ignored. */
     private volatile int generation;
+    /** Id of the connection now in {@link #conn}, 0 for none: only that connection may change the status. */
+    private volatile int currentConnId;
+    private int connCounter;
+    /** Background reconnect after a dropped connection (main thread). */
+    private long reconnectDelayMs = RECONNECT_MIN_MS;
+    private final Runnable reconnect = () -> net.execute(this::reconnectNow);
     private volatile boolean started;
 
     @Override
@@ -76,6 +83,12 @@ public class MainActivity extends Activity {
         appGrid = findViewById(R.id.appGrid);
         wireKeys(findViewById(R.id.root));
         fitDpad();
+        try {
+            TextView version = findViewById(R.id.version);
+            version.setText(getString(R.string.app_name) + " "
+                    + getPackageManager().getPackageInfo(getPackageName(), 0).versionName);
+        } catch (android.content.pm.PackageManager.NameNotFoundException ignored) {
+        }
         findViewById(R.id.keyboard).setOnClickListener(v -> {
             haptic(v);
             showTextDialog();
@@ -94,6 +107,7 @@ public class MainActivity extends Activity {
     protected void onStop() {
         super.onStop();
         started = false;
+        main.removeCallbacks(reconnect);
         generation++;
         net.execute(this::closeConnection);
         discovery.stop();
@@ -140,7 +154,7 @@ public class MainActivity extends Activity {
         } else {
             v.setOnClickListener(b -> {
                 haptic(b);
-                sendKey(code);
+                sendKey(code, b);
             });
         }
     }
@@ -148,10 +162,11 @@ public class MainActivity extends Activity {
     /** Sends the key on press, then again every {@link #REPEAT_INTERVAL_MS} while held. */
     private final class RepeatListener implements View.OnTouchListener {
         private final int code;
+        private View view;
         private final Runnable tick = new Runnable() {
             @Override
             public void run() {
-                sendKey(code);
+                sendKey(code, view);
                 main.postDelayed(this, REPEAT_INTERVAL_MS);
             }
         };
@@ -164,9 +179,10 @@ public class MainActivity extends Activity {
         public boolean onTouch(View v, MotionEvent e) {
             switch (e.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN:
+                    view = v;
                     v.setPressed(true);
                     haptic(v);
-                    sendKey(code);
+                    sendKey(code, v);
                     main.postDelayed(tick, REPEAT_DELAY_MS);
                     return true;
                 case MotionEvent.ACTION_UP:
@@ -187,7 +203,7 @@ public class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if ((k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN) && currentPaired()) {
-            if (e.getAction() == KeyEvent.ACTION_DOWN) sendKey(k);
+            if (e.getAction() == KeyEvent.ACTION_DOWN) sendKey(k, null);
             return true;
         }
         return super.dispatchKeyEvent(e);
@@ -202,31 +218,38 @@ public class MainActivity extends Activity {
         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
     }
 
-    private void sendKey(int code) {
+    private void sendKey(int code, View pressed) {
         if (!currentPaired()) {
             showStatus();
+            Highlight.flash(pressed, false);
             return;
         }
-        send(c -> c.key(code));
+        send(c -> c.key(code), pressed);
     }
 
     private interface Command {
         void run(RemoteConnection c) throws IOException;
     }
 
-    /** Runs a command on the net thread, reconnecting once if the connection dropped. */
-    private void send(Command cmd) {
+    /**
+     * Runs a command on the net thread, reconnecting once if the connection dropped. The pressed view
+     * (may be null) lights up blue once the command went out, red if it could not be sent.
+     */
+    private void send(Command cmd, View pressed) {
         net.execute(() -> {
-            for (int attempt = 0; attempt < 2; attempt++) {
+            boolean sent = false;
+            for (int attempt = 0; attempt < 2 && !sent; attempt++) {
                 try {
                     if (conn == null || !conn.isOpen()) openConnection(generation);
-                    if (conn == null) return;
+                    if (conn == null) break;
                     cmd.run(conn);
-                    return;
+                    sent = true;
                 } catch (IOException e) {
                     closeConnection();
                 }
             }
+            boolean ok = sent;
+            main.post(() -> Highlight.flash(pressed, ok));
         });
     }
 
@@ -234,6 +257,8 @@ public class MainActivity extends Activity {
 
     private void connect() {
         int gen = ++generation;
+        main.removeCallbacks(reconnect);
+        reconnectDelayMs = RECONNECT_MIN_MS;
         showStatus();
         loadApps();
         net.execute(() -> {
@@ -246,11 +271,23 @@ public class MainActivity extends Activity {
     private void openConnection(int gen) {
         Devices.Tv tv = devices.current();
         if (tv == null || !tv.paired() || gen != generation) return;
-        main.post(() -> setStatus(getString(R.string.status_connecting, tv.name)));
+        main.post(() -> {
+            if (gen == generation) setStatus(getString(R.string.status_connecting, tv.name));
+        });
+        int id = ++connCounter;
+        currentConnId = id;
         try {
             conn = RemoteConnection.open(identity().socketFactory(tv.pin), tv.host, Build.MODEL,
-                    Build.MANUFACTURER, new ConnListener(gen, tv));
+                    Build.MANUFACTURER, new ConnListener(gen, id, tv));
+            // The TV accepted this phone's certificate: commands work from here on.
+            main.post(() -> {
+                if (gen == generation && id == currentConnId) {
+                    reconnectDelayMs = RECONNECT_MIN_MS;
+                    setStatus(getString(R.string.status_connected, tv.name));
+                }
+            });
         } catch (RemoteConnection.NotPairedException e) {
+            currentConnId = 0;
             main.post(() -> {
                 tv.pin = null;
                 devices.save();
@@ -258,15 +295,33 @@ public class MainActivity extends Activity {
                 showStatus();
             });
         } catch (Exception e) {
+            currentConnId = 0;
             main.post(() -> {
-                if (gen == generation) setStatus(getString(R.string.status_unreachable, tv.name));
+                if (gen != generation) return;
+                setStatus(getString(R.string.status_unreachable, tv.name));
+                scheduleReconnect();
             });
         }
     }
 
+    /** Net thread. Callbacks of the closed connection are ignored from here on. */
     private void closeConnection() {
+        currentConnId = 0;
         if (conn != null) conn.close();
         conn = null;
+    }
+
+    /** Net thread: opens the connection again unless one is already up. */
+    private void reconnectNow() {
+        if (started && (conn == null || !conn.isOpen())) openConnection(generation);
+    }
+
+    /** Main thread: try again in the background, waiting longer after each failure (1 s up to 30 s). */
+    private void scheduleReconnect() {
+        if (!started) return;
+        main.removeCallbacks(reconnect);
+        main.postDelayed(reconnect, reconnectDelayMs);
+        reconnectDelayMs = Math.min(RECONNECT_MAX_MS, reconnectDelayMs * 2);
     }
 
     private Identity identity() throws Exception {
@@ -275,17 +330,19 @@ public class MainActivity extends Activity {
     }
 
     private final class ConnListener implements RemoteConnection.Listener {
-        private final int gen;
+        private final int gen, id;
         private final Devices.Tv tv;
 
-        ConnListener(int gen, Devices.Tv tv) {
+        ConnListener(int gen, int id, Devices.Tv tv) {
             this.gen = gen;
+            this.id = id;
             this.tv = tv;
         }
 
+        /** Runs r on the main thread only while this is still the current connection. */
         private void ui(Runnable r) {
             main.post(() -> {
-                if (gen == generation) r.run();
+                if (gen == generation && id == currentConnId) r.run();
             });
         }
 
@@ -319,10 +376,12 @@ public class MainActivity extends Activity {
                     showStatus();
                 });
             } else {
-                // Reconnects on the next key press; just say so.
                 ui(() -> {
-                    if (started) setStatus(getString(R.string.not_connected));
+                    currentConnId = 0;
                     setVolume("");
+                    if (!started) return;
+                    setStatus(getString(R.string.status_connecting, tv.name));
+                    scheduleReconnect();
                 });
             }
         }
@@ -442,7 +501,7 @@ public class MainActivity extends Activity {
                 return;
             }
             // Served on the TV by the Vetro launcher's AppLaunchActivity (or the stock launcher).
-            send(c -> c.launch("market://launch?id=" + app.pkg));
+            send(c -> c.launch("market://launch?id=" + app.pkg), image);
         });
         return cell;
     }
@@ -686,7 +745,7 @@ public class MainActivity extends Activity {
         send(c -> {
             if (!s.isEmpty()) c.text(s);
             if (enter) c.key(KeyEvent.KEYCODE_ENTER);
-        });
+        }, null);
     }
 
     // ---- helpers ----

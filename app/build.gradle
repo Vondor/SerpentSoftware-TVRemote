@@ -10,8 +10,9 @@ android {
         applicationId "de.vondor.tvremote"
         minSdk 26
         targetSdk 34
-        versionCode Integer.parseInt(System.getenv("VERSION_CODE") ?: "1")
-        versionName "0.1." + (System.getenv("VERSION_CODE") ?: "0")
+        // Raise both with every APK that leaves the build machine.
+        versionCode 4
+        versionName "0.4.0"
     }
 
     // CI signs with the keystore from the repository secrets, so every build can

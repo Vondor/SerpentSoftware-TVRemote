@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- View tags used by Highlight. -->
+    <item name="highlight_background" type="id" />
+    <item name="highlight_animator" type="id" />
+</resources>

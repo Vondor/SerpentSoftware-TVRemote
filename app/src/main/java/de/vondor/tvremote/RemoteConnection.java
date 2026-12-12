@@ -94,11 +94,17 @@ final class RemoteConnection {
 
     private void readLoop() {
         Exception cause = null;
+        boolean gotMessage = false;
         try {
-            while (!closed) handle(Proto.Msg.parse(Proto.readFrame(in)));
+            while (!closed) {
+                byte[] frame = Proto.readFrame(in);
+                gotMessage = true;
+                handle(Proto.Msg.parse(frame));
+            }
         } catch (javax.net.ssl.SSLException e) {
-            // A TV that dropped our pairing closes the TLS session right after the handshake.
-            cause = new NotPairedException(e);
+            // A TV that dropped our pairing ends the TLS session before its first message (TLS 1.3 checks
+            // the client certificate after the handshake). A TLS error later is just a broken connection.
+            cause = gotMessage || closed ? e : new NotPairedException(e);
         } catch (Exception e) {
             cause = e;
         } finally {
