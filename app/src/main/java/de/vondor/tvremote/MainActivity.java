@@ -75,6 +75,7 @@ public class MainActivity extends Activity {
         appsHint = findViewById(R.id.appsHint);
         appGrid = findViewById(R.id.appGrid);
         wireKeys(findViewById(R.id.root));
+        fitDpad();
         findViewById(R.id.keyboard).setOnClickListener(v -> {
             haptic(v);
             showTextDialog();
@@ -103,6 +104,22 @@ public class MainActivity extends Activity {
         super.onDestroy();
         net.shutdown();
         io.shutdown();
+    }
+
+    /** Shrinks the D-pad on narrow phones so the volume column always fits beside it. */
+    private void fitDpad() {
+        int screen = getResources().getDisplayMetrics().widthPixels;
+        int size = Math.min(dp(280), screen - 2 * dp(16) - dp(56) - dp(16));
+        View dpad = findViewById(R.id.dpad);
+        ViewGroup.LayoutParams lp = dpad.getLayoutParams();
+        lp.width = size;
+        lp.height = size;
+        dpad.setLayoutParams(lp);
+        View ok = findViewById(R.id.ok);
+        ViewGroup.LayoutParams okp = ok.getLayoutParams();
+        okp.width = size * 104 / 280;
+        okp.height = okp.width;
+        ok.setLayoutParams(okp);
     }
 
     // ---- keys ----

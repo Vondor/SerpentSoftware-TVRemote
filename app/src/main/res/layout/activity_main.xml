@@ -20,6 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <HorizontalScrollView
@@ -32,18 +33,19 @@
                     android:id="@+id/tvBar"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
+                    android:baselineAligned="false"
+            android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <Button
+            <ImageButton
                 android:id="@+id/keyboard"
-                style="@style/Key"
+                style="@style/IconKey"
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:layout_margin="0dp"
+                android:padding="11dp"
                 android:contentDescription="@string/keyboard"
-                android:text="⌨"
-                android:textSize="18sp" />
+                android:src="@drawable/ic_keyboard" />
         </LinearLayout>
 
         <TextView
@@ -61,49 +63,48 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
-            <Button
-                style="@style/Key"
+            <ImageButton
+                style="@style/IconKey"
                 android:layout_margin="0dp"
                 android:background="@drawable/btn_power"
                 android:contentDescription="@string/power"
                 android:tag="26"
-                android:text="⏻" />
+                android:src="@drawable/ic_power" />
 
             <Space
                 android:layout_width="0dp"
                 android:layout_height="1dp"
                 android:layout_weight="1" />
 
-            <Button
-                style="@style/Key"
+            <ImageButton
+                style="@style/IconKey"
                 android:layout_margin="0dp"
                 android:contentDescription="@string/settings"
                 android:tag="176"
-                android:text="⚙" />
+                android:src="@drawable/ic_settings" />
 
-            <Button
-                style="@style/Key"
+            <ImageButton
+                style="@style/IconKey"
                 android:layout_marginStart="14dp"
                 android:layout_marginTop="0dp"
                 android:layout_marginEnd="0dp"
                 android:layout_marginBottom="0dp"
                 android:contentDescription="@string/home"
                 android:tag="3"
-                android:text="⌂"
-                android:textSize="26sp" />
+                android:src="@drawable/ic_home" />
 
-            <Button
-                style="@style/Key"
+            <ImageButton
+                style="@style/IconKey"
                 android:layout_marginStart="14dp"
                 android:layout_marginTop="0dp"
                 android:layout_marginEnd="0dp"
                 android:layout_marginBottom="0dp"
                 android:contentDescription="@string/input"
                 android:tag="178"
-                android:text="⇥"
-                android:textSize="20sp" />
+                android:src="@drawable/ic_input" />
         </LinearLayout>
 
         <!-- D-pad on the left; the volume rocker and Back sit in one column under Source. -->
@@ -111,9 +112,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
+            android:baselineAligned="false"
             android:orientation="horizontal">
 
             <FrameLayout
+                android:id="@+id/dpad"
                 android:layout_width="280dp"
                 android:layout_height="280dp"
                 android:background="@drawable/dpad_ring">
@@ -160,6 +163,7 @@
                     android:layout_height="104dp"
                     android:layout_gravity="center"
                     android:layout_margin="0dp"
+                    android:id="@+id/ok"
                     android:background="@drawable/btn_ok"
                     android:contentDescription="@string/ok"
                     android:tag="23"
@@ -216,15 +220,15 @@
                         android:textSize="28sp" />
                 </LinearLayout>
 
-                <Button
-                    style="@style/Key"
+                <ImageButton
+                    style="@style/IconKey"
                     android:layout_marginStart="0dp"
                     android:layout_marginTop="18dp"
                     android:layout_marginEnd="0dp"
                     android:layout_marginBottom="0dp"
                     android:contentDescription="@string/back"
                     android:tag="4"
-                    android:text="←" />
+                    android:src="@drawable/ic_back" />
             </LinearLayout>
         </LinearLayout>
 
@@ -241,7 +245,8 @@
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="horizontal"
+                android:baselineAligned="false"
+            android:orientation="horizontal"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp">
 
