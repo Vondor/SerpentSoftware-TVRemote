@@ -8,7 +8,6 @@
     <style name="Key">
         <item name="android:layout_width">56dp</item>
         <item name="android:layout_height">56dp</item>
-        <item name="android:layout_margin">8dp</item>
         <item name="android:background">@drawable/btn_round</item>
         <item name="android:textColor">@color/text</item>
         <item name="android:textSize">22sp</item>
@@ -26,6 +25,5 @@
     <style name="Arrow" parent="Key">
         <item name="android:background">@android:color/transparent</item>
         <item name="android:textSize">26sp</item>
-        <item name="android:layout_margin">0dp</item>
     </style>
 </resources>
