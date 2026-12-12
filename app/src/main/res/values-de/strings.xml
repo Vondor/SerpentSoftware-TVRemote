@@ -47,4 +47,8 @@
     <string name="cancel">Abbrechen</string>
     <string name="save">Speichern</string>
     <string name="not_connected">Nicht verbunden</string>
+    <string name="apps_title">Apps auf %1$s</string>
+    <string name="apps_count">%1$d Apps</string>
+    <string name="apps_hint">Antippen startet die App auf dem Fernseher</string>
+    <string name="apps_unavailable">Dieser Fernseher teilt seine Apps noch nicht. Dafür braucht er den Vetro-Launcher mit share_apps.</string>
 </resources>

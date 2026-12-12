@@ -47,4 +47,8 @@
     <string name="cancel">Cancel</string>
     <string name="save">Save</string>
     <string name="not_connected">Not connected</string>
+    <string name="apps_title">Apps on %1$s</string>
+    <string name="apps_count">%1$d apps</string>
+    <string name="apps_hint">Tap to open the app on the TV</string>
+    <string name="apps_unavailable">This TV doesn\'t share its apps yet. It needs the Vetro launcher with share_apps.</string>
 </resources>

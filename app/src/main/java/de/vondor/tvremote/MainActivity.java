@@ -2,6 +2,7 @@ package de.vondor.tvremote;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.graphics.Bitmap;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -21,6 +22,7 @@ import android.view.WindowManager;
 import android.widget.ArrayAdapter;
 import android.widget.EditText;
 import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -41,11 +43,16 @@ public class MainActivity extends Activity {
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
+    /** App list and tile downloads, so they never hold up a key press. */
+    private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private Devices devices;
     private Discovery discovery;
     private LinearLayout tvBar;
-    private TextView status, volume;
+    private TextView status, appsTitle, appsCount, appsHint;
+    private LinearLayout appGrid;
+    private String statusText = "", volumeText = "";
+    private int appsGeneration;
 
     // Only touched on the net thread.
     private Identity identity;
@@ -63,7 +70,10 @@ public class MainActivity extends Activity {
         discovery = new Discovery(this);
         tvBar = findViewById(R.id.tvBar);
         status = findViewById(R.id.status);
-        volume = findViewById(R.id.volume);
+        appsTitle = findViewById(R.id.appsTitle);
+        appsCount = findViewById(R.id.appsCount);
+        appsHint = findViewById(R.id.appsHint);
+        appGrid = findViewById(R.id.appGrid);
         wireKeys(findViewById(R.id.root));
         findViewById(R.id.keyboard).setOnClickListener(v -> {
             haptic(v);
@@ -92,6 +102,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         net.shutdown();
+        io.shutdown();
     }
 
     // ---- keys ----
@@ -207,6 +218,7 @@ public class MainActivity extends Activity {
     private void connect() {
         int gen = ++generation;
         showStatus();
+        loadApps();
         net.execute(() -> {
             closeConnection();
             if (started) openConnection(gen);
@@ -272,7 +284,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onVolume(int level, int max, boolean muted) {
-            ui(() -> volume.setText(muted ? getString(R.string.volume_muted)
+            ui(() -> setVolume(muted ? getString(R.string.volume_muted)
                     : getString(R.string.volume_level, level)));
         }
 
@@ -293,7 +305,7 @@ public class MainActivity extends Activity {
                 // Reconnects on the next key press; just say so.
                 ui(() -> {
                     if (started) setStatus(getString(R.string.not_connected));
-                    volume.setText("");
+                    setVolume("");
                 });
             }
         }
@@ -304,11 +316,118 @@ public class MainActivity extends Activity {
         if (tv == null) setStatus(getString(R.string.status_no_tv));
         else if (!tv.paired()) setStatus(getString(R.string.status_not_paired, tv.name));
         else setStatus(getString(R.string.status_connecting, tv.name));
-        volume.setText("");
+        setVolume("");
     }
 
     private void setStatus(String s) {
-        status.setText(s);
+        statusText = s;
+        status.setText(volumeText.isEmpty() ? s : s + "  \u00B7  " + volumeText);
+    }
+
+    private void setVolume(String v) {
+        volumeText = v;
+        setStatus(statusText);
+    }
+
+    // ---- app grid ----
+
+    private static final int APP_COLUMNS = 3;
+
+    /** Shows the cached apps of the selected TV at once, then fetches the current list from it. */
+    private void loadApps() {
+        Devices.Tv tv = devices.current();
+        int gen = ++appsGeneration;
+        if (tv == null) {
+            renderApps(null, new ArrayList<>(), new ArrayList<>(), false);
+            return;
+        }
+        TvApps source = new TvApps(getFilesDir(), tv.host);
+        io.execute(() -> {
+            List<TvApps.App> cached = source.cached();
+            List<Bitmap> art = decode(cached);
+            main.post(() -> { if (gen == appsGeneration) renderApps(tv, cached, art, false); });
+            try {
+                List<TvApps.App> fresh = source.refresh();
+                List<Bitmap> freshArt = decode(fresh);
+                main.post(() -> { if (gen == appsGeneration) renderApps(tv, fresh, freshArt, false); });
+            } catch (Exception e) {
+                if (cached.isEmpty()) {
+                    main.post(() -> { if (gen == appsGeneration) renderApps(tv, cached, art, true); });
+                }
+            }
+        });
+    }
+
+    private static List<Bitmap> decode(List<TvApps.App> apps) {
+        List<Bitmap> art = new ArrayList<>();
+        for (TvApps.App a : apps) art.add(a.bitmap());
+        return art;
+    }
+
+    private void renderApps(Devices.Tv tv, List<TvApps.App> apps, List<Bitmap> art, boolean unavailable) {
+        appGrid.removeAllViews();
+        appsTitle.setText(tv == null ? "" : getString(R.string.apps_title, tv.name));
+        appsCount.setText(apps.isEmpty() ? "" : getString(R.string.apps_count, apps.size()));
+        appsHint.setText(unavailable ? getString(R.string.apps_unavailable)
+                : apps.isEmpty() ? "" : getString(R.string.apps_hint));
+        findViewById(R.id.appsCard).setVisibility(tv == null ? View.GONE : View.VISIBLE);
+        // Card inner width: screen minus the page padding (16 dp) and the card padding (14 dp) on both sides.
+        int gap = dp(10);
+        int inner = getResources().getDisplayMetrics().widthPixels - 2 * dp(16) - 2 * dp(14);
+        int cellW = (inner - (APP_COLUMNS - 1) * gap) / APP_COLUMNS;
+        int tileH = cellW * 9 / 16;
+        LinearLayout row = null;
+        for (int i = 0; i < apps.size(); i++) {
+            if (i % APP_COLUMNS == 0) {
+                row = new LinearLayout(this);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (i > 0) rp.topMargin = dp(12);
+                appGrid.addView(row, rp);
+            }
+            row.addView(appTile(apps.get(i), art.get(i), tileH), cellParams(cellW, i % APP_COLUMNS > 0 ? gap : 0));
+        }
+    }
+
+    private LinearLayout.LayoutParams cellParams(int width, int start) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(start);
+        return lp;
+    }
+
+    private View appTile(TvApps.App app, Bitmap bitmap, int tileH) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        cell.setGravity(Gravity.CENTER_HORIZONTAL);
+        ImageView image = new ImageView(this);
+        image.setBackgroundResource(R.drawable.tile_placeholder);
+        image.setClipToOutline(true);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        if (bitmap != null) image.setImageBitmap(bitmap);
+        image.setContentDescription(app.label);
+        cell.addView(image, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, tileH));
+        TextView label = new TextView(this);
+        label.setText(app.label);
+        label.setTextColor(getColor(R.color.text));
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(5);
+        cell.addView(label, lp);
+        cell.setOnClickListener(v -> {
+            haptic(v);
+            if (!currentPaired()) {
+                showStatus();
+                return;
+            }
+            // Served on the TV by the Vetro launcher's AppLaunchActivity (or the stock launcher).
+            send(c -> c.launch("market://launch?id=" + app.pkg));
+        });
+        return cell;
     }
 
     // ---- TV bar ----
