@@ -82,8 +82,8 @@
             <ImageButton
                 style="@style/IconKey"
                 android:layout_margin="0dp"
+                android:id="@+id/settings"
                 android:contentDescription="@string/settings"
-                android:tag="176"
                 android:src="@drawable/ic_settings" />
 
             <ImageButton
@@ -102,8 +102,8 @@
                 android:layout_marginTop="0dp"
                 android:layout_marginEnd="0dp"
                 android:layout_marginBottom="0dp"
+                android:id="@+id/input"
                 android:contentDescription="@string/input"
-                android:tag="178"
                 android:src="@drawable/ic_input" />
         </LinearLayout>
 

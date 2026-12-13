@@ -40,6 +40,7 @@ import java.util.concurrent.Executors;
  */
 public class MainActivity extends Activity {
     private static final long REPEAT_DELAY_MS = 400, REPEAT_INTERVAL_MS = 110;
+    private static final String LAUNCH_SETTINGS = "com.android.tv.settings", LAUNCH_INPUTS = "com.gathin.tvhome.inputs";
     private static final long RECONNECT_MIN_MS = 1000, RECONNECT_MAX_MS = 30000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -83,6 +84,23 @@ public class MainActivity extends Activity {
         appGrid = findViewById(R.id.appGrid);
         wireKeys(findViewById(R.id.root));
         fitDpad();
+        // Settings opens the full system settings and Source the Inputs list, through the Vetro launcher
+        // (AppLaunchActivity): the plain keys only reach the quick picture/sound panel, or nothing, on the JVC.
+        // Holding Settings still sends the key, for that quick panel.
+        View settings = findViewById(R.id.settings);
+        settings.setOnClickListener(v -> {
+            haptic(v);
+            sendLaunch(LAUNCH_SETTINGS, v);
+        });
+        settings.setOnLongClickListener(v -> {
+            haptic(v);
+            sendKey(KeyEvent.KEYCODE_SETTINGS, v);
+            return true;
+        });
+        findViewById(R.id.input).setOnClickListener(v -> {
+            haptic(v);
+            sendLaunch(LAUNCH_INPUTS, v);
+        });
         try {
             TextView version = findViewById(R.id.version);
             version.setText(getString(R.string.app_name) + " "
@@ -225,6 +243,16 @@ public class MainActivity extends Activity {
             return;
         }
         send(c -> c.key(code), pressed);
+    }
+
+    /** Opens an app on the TV by package name (or one of the launcher's LAUNCH_* ids). */
+    private void sendLaunch(String pkg, View pressed) {
+        if (!currentPaired()) {
+            showStatus();
+            Highlight.flash(pressed, false);
+            return;
+        }
+        send(c -> c.launch("market://launch?id=" + pkg), pressed);
     }
 
     private interface Command {
@@ -496,12 +524,8 @@ public class MainActivity extends Activity {
         cell.addView(label, lp);
         cell.setOnClickListener(v -> {
             haptic(v);
-            if (!currentPaired()) {
-                showStatus();
-                return;
-            }
             // Served on the TV by the Vetro launcher's AppLaunchActivity (or the stock launcher).
-            send(c -> c.launch("market://launch?id=" + app.pkg), image);
+            sendLaunch(app.pkg, image);
         });
         return cell;
     }
