@@ -38,10 +38,11 @@ jobs:
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
 
-      - name: Rename APK
+      - name: Collect APK
+        # The build names it tv-remote-<version>.apk (tools/build-version.sh).
         run: |
           mkdir out
-          cp app/build/outputs/apk/release/app-release.apk "out/tv-remote-${{ github.run_number }}.apk"
+          cp app/build/outputs/apk/release/tv-remote-*.apk out/
           ls -l out
 
       - uses: actions/upload-artifact@v4
