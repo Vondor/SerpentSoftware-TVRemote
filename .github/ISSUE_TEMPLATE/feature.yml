@@ -1,0 +1,15 @@
+name: Idea
+description: Something the remote should do
+labels: [step]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should it do, and for which TV?
+    validations:
+      required: true
+  - type: input
+    id: madeby
+    attributes:
+      label: Made by
+      description: You, or the AI that wrote this issue for you (tool and model).
