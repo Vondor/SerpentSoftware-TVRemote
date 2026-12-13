@@ -42,11 +42,34 @@ final class RemoteConnection {
         void onClosed(Exception cause);
     }
 
-    /** Thrown when the TV rejects our certificate: it does not know this phone (any more). */
+    /** Thrown when the TV rejects our certificate, or shows a different one: it may not know this phone any more. */
     static final class NotPairedException extends IOException {
         NotPairedException(Throwable cause) {
             super("not paired", cause);
         }
+    }
+
+    /** TLS alerts and errors that mean "this TV does not accept this phone", as Conscrypt and the JDK spell them. */
+    private static final String[] REJECTIONS = {
+        "bad_certificate", "bad certificate", "certificate_unknown", "certificate unknown", "unknown_ca",
+        "unknown ca", "certificate_required", "certificate required", "access_denied", "access denied",
+        "certificate_revoked", "certificate revoked", "unsupported_certificate", "unsupported certificate",
+        Identity.CERT_CHANGED,
+    };
+
+    /**
+     * True only if the error says the TV refused this phone's certificate, or the TV's certificate is not the
+     * paired one. Resets, timeouts and connections closed while a TV wakes up are not rejections: those
+     * are retried, and the pairing is kept.
+     */
+    static boolean isRejection(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause() == t ? null : t.getCause()) {
+            String m = t.getMessage();
+            if (m == null) continue;
+            String lower = m.toLowerCase(java.util.Locale.ROOT);
+            for (String r : REJECTIONS) if (lower.contains(r.toLowerCase(java.util.Locale.ROOT))) return true;
+        }
+        return false;
     }
 
     private final SSLSocket socket;
@@ -79,7 +102,8 @@ final class RemoteConnection {
             try {
                 s.startHandshake();
             } catch (javax.net.ssl.SSLException e) {
-                throw new NotPairedException(e);
+                if (isRejection(e)) throw new NotPairedException(e);
+                throw e;
             }
         } catch (IOException | RuntimeException e) {
             try { s.close(); } catch (IOException ignored) { }
@@ -104,7 +128,7 @@ final class RemoteConnection {
         } catch (javax.net.ssl.SSLException e) {
             // A TV that dropped our pairing ends the TLS session before its first message (TLS 1.3 checks
             // the client certificate after the handshake). A TLS error later is just a broken connection.
-            cause = gotMessage || closed ? e : new NotPairedException(e);
+            cause = !gotMessage && !closed && isRejection(e) ? new NotPairedException(e) : e;
         } catch (Exception e) {
             cause = e;
         } finally {

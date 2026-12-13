@@ -60,4 +60,8 @@
     <string name="tv_menu_mac">Einschalten per WLAN/LAN (MAC-Adresse)</string>
     <string name="mac_title">MAC-Adresse von %1$s</string>
     <string name="mac_invalid">Das ist keine MAC-Adresse. Sie sieht so aus: 12:34:56:ab:cd:ef.</string>
+    <string name="status_refused">%1$s lehnt dieses Handy ab.</string>
+    <string name="repair_title">%1$s nimmt dieses Handy nicht an</string>
+    <string name="repair_message">Der Fernseher hat die Verbindung dreimal hintereinander abgelehnt. Neu koppeln? Bis dahin bleibt die alte Kopplung gespeichert.</string>
+    <string name="repair_later">Später</string>
 </resources>

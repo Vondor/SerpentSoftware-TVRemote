@@ -60,4 +60,8 @@
     <string name="tv_menu_mac">Wake-on-LAN (MAC address)</string>
     <string name="mac_title">MAC address of %1$s</string>
     <string name="mac_invalid">That is not a MAC address. It looks like 12:34:56:ab:cd:ef.</string>
+    <string name="status_refused">%1$s refuses this phone.</string>
+    <string name="repair_title">%1$s does not accept this phone</string>
+    <string name="repair_message">The TV refused the connection three times in a row. Pair again? The old pairing stays saved until then.</string>
+    <string name="repair_later">Later</string>
 </resources>

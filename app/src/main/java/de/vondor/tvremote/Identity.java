@@ -95,6 +95,9 @@ final class Identity {
         }
     }
 
+    /** The message of the error when a TV shows another certificate than the one paired with. */
+    static final String CERT_CHANGED = "TV certificate changed";
+
     /** TVs use self-signed certificates, so there is no chain to check: trust on first pairing, then pin. */
     private static final class PinningTrustManager implements X509TrustManager {
         private final String pin;
@@ -111,7 +114,7 @@ final class Identity {
         public void checkServerTrusted(X509Certificate[] chain, String authType) throws CertificateException {
             if (chain == null || chain.length == 0) throw new CertificateException("no certificate");
             if (pin != null && !pin.equals(fingerprint(chain[0]))) {
-                throw new CertificateException("TV certificate changed");
+                throw new CertificateException(CERT_CHANGED);
             }
         }
 
