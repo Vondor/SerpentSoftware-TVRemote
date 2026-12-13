@@ -368,9 +368,36 @@ public class MainActivity extends Activity {
             boolean ok = sent;
             main.post(() -> {
                 Highlight.flash(pressed, ok);
-                if (!ok) Toast.makeText(this, getString(R.string.wake_no_mac, tv.name), Toast.LENGTH_LONG).show();
+                // Not reachable and no MAC address to wake it with: ask for it now, then wake.
+                if (!ok) askMac(tv, getString(R.string.wake_no_mac, tv.name), () -> pressPower(pressed));
             });
         });
+    }
+
+    /** Asks for the TV's MAC address for Wake-on-LAN; runs then (may be null) once a valid one is saved. */
+    private void askMac(Devices.Tv tv, String message, Runnable then) {
+        EditText e = new EditText(this);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setSingleLine(true);
+        e.setHint("12:34:56:ab:cd:ef");
+        if (tv.mac != null) e.setText(tv.mac);
+        e.setSelection(e.getText().length());
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.mac_title, tv.name))
+                .setView(padded(e))
+                .setPositiveButton(R.string.save, (di, w) -> {
+                    String mac = Wol.normalize(e.getText().toString());
+                    if (mac == null) {
+                        Toast.makeText(this, R.string.mac_invalid, Toast.LENGTH_LONG).show();
+                        return;
+                    }
+                    tv.mac = mac;
+                    devices.save();
+                    if (then != null) then.run();
+                })
+                .setNegativeButton(R.string.cancel, null);
+        if (message != null) b.setMessage(message);
+        showWithKeyboard(b.create(), e);
     }
 
     // ---- a TV that moved to another address ----
@@ -733,16 +760,7 @@ public class MainActivity extends Activity {
                                     if (tv == devices.current()) connect();
                                 });
                     } else if (which == 3) {
-                        askText(getString(R.string.mac_title, tv.name), tv.mac != null ? tv.mac : "",
-                                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, text -> {
-                                    String mac = Wol.normalize(text);
-                                    if (mac == null && !text.trim().isEmpty()) {
-                                        Toast.makeText(this, R.string.mac_invalid, Toast.LENGTH_LONG).show();
-                                        return;
-                                    }
-                                    tv.mac = mac;
-                                    devices.save();
-                                });
+                        askMac(tv, null, null);
                     } else if (which == 0) {
                         devices.selected = devices.list.indexOf(tv);
                         devices.save();
@@ -756,6 +774,7 @@ public class MainActivity extends Activity {
                             showStatus();
                         });
                     } else {
+                        devices.remember(tv);
                         devices.list.remove(tv);
                         devices.selected = 0;
                         devices.save();
@@ -851,6 +870,7 @@ public class MainActivity extends Activity {
             Devices.Tv tv = devices.byHost(host);
             if (tv == null) {
                 tv = new Devices.Tv(name, host, null);
+                tv.mac = devices.recallMac(host, null);
                 devices.list.add(tv);
             } else {
                 tv.name = name;
@@ -922,6 +942,7 @@ public class MainActivity extends Activity {
                 String pin = Identity.fingerprint(cert);
                 main.post(() -> {
                     tv.pin = pin;
+                    if (tv.mac == null) tv.mac = devices.recallMac(tv.host, pin);
                     devices.save();
                     buildTvBar();
                     Toast.makeText(this, getString(R.string.pair_done, tv.name), Toast.LENGTH_SHORT).show();

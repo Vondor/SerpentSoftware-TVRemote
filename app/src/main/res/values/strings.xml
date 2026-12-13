@@ -54,7 +54,7 @@
     <string name="apps_hint">Tap to open the app on the TV</string>
     <string name="apps_unavailable">This TV doesn\'t share its apps yet. It needs the Vetro launcher with share_apps.</string>
     <string name="status_waking">Waking %1$s…</string>
-    <string name="wake_no_mac">%1$s could not be reached. To switch it on from standby, hold its name and enter its MAC address.</string>
+    <string name="wake_no_mac">%1$s is not reachable. To switch it on from standby, enter its MAC address once (the router\'s device list shows it).</string>
     <string name="tv_moved">%1$s found at its new address %2$s</string>
     <string name="tv_menu_address">Change address</string>
     <string name="tv_menu_mac">Wake-on-LAN (MAC address)</string>

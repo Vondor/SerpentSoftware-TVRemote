@@ -31,7 +31,8 @@ final class Devices {
         }
     }
 
-    private static final String PREFS = "devices", KEY_LIST = "list", KEY_SELECTED = "selected";
+    private static final String PREFS = "devices", KEY_LIST = "list", KEY_SELECTED = "selected",
+            KEY_MACS = "macs";
     private final SharedPreferences prefs;
     final List<Tv> list = new ArrayList<>();
     int selected;
@@ -59,6 +60,29 @@ final class Devices {
     Tv byHost(String host) {
         for (Tv t : list) if (t.host.equals(host)) return t;
         return null;
+    }
+
+    /** Keeps a removed TV's MAC address, by its address and its certificate, for when it is added again. */
+    void remember(Tv tv) {
+        if (tv.mac == null) return;
+        try {
+            JSONObject m = new JSONObject(prefs.getString(KEY_MACS, "{}"));
+            m.put("host:" + tv.host, tv.mac);
+            if (tv.pin != null) m.put("pin:" + tv.pin, tv.mac);
+            prefs.edit().putString(KEY_MACS, m.toString()).apply();
+        } catch (JSONException ignored) {
+        }
+    }
+
+    /** The MAC address of a TV removed earlier, found by certificate first, then by address; or null. */
+    String recallMac(String host, String pin) {
+        try {
+            JSONObject m = new JSONObject(prefs.getString(KEY_MACS, "{}"));
+            if (pin != null && m.has("pin:" + pin)) return m.getString("pin:" + pin);
+            return m.has("host:" + host) ? m.getString("host:" + host) : null;
+        } catch (JSONException e) {
+            return null;
+        }
     }
 
     void save() {

@@ -54,7 +54,7 @@
     <string name="apps_hint">Antippen startet die App auf dem Fernseher</string>
     <string name="apps_unavailable">Dieser Fernseher teilt seine Apps noch nicht. Dafür braucht er den Vetro-Launcher mit share_apps.</string>
     <string name="status_waking">Wecke %1$s…</string>
-    <string name="wake_no_mac">%1$s ist nicht erreichbar. Zum Einschalten aus dem Standby lange auf den Namen tippen und die MAC-Adresse eintragen.</string>
+    <string name="wake_no_mac">%1$s ist nicht erreichbar. Zum Einschalten aus dem Standby einmal die MAC-Adresse eintragen (steht in der Geräteliste des Routers).</string>
     <string name="tv_moved">%1$s unter neuer Adresse %2$s gefunden</string>
     <string name="tv_menu_address">Adresse ändern</string>
     <string name="tv_menu_mac">Einschalten per WLAN/LAN (MAC-Adresse)</string>
