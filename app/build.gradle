@@ -2,6 +2,11 @@ plugins {
     id "com.android.application"
 }
 
+// Every build carries its own number (Agent-Teams general/rules/versioning.md).
+def buildVersion = providers.exec {
+    commandLine "sh", rootProject.file("tools/build-version.sh").path
+}.standardOutput.asText.get().trim().split(" ")
+
 android {
     namespace "de.vondor.tvremote"
     compileSdk 34
@@ -10,9 +15,9 @@ android {
         applicationId "de.vondor.tvremote"
         minSdk 26
         targetSdk 34
-        // Raise both with every APK that leaves the build machine.
-        versionCode 5
-        versionName "0.5.0"
+        // <major>.YYMMDD.N from git, see tools/build-version.sh. Never edit these by hand.
+        versionCode buildVersion[1].toInteger()
+        versionName buildVersion[0]
     }
 
     // CI signs with the keystore from the repository secrets, so every build can
@@ -35,6 +40,13 @@ android {
             shrinkResources true
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt")
             signingConfig ks ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    // The number is in the APK's file name too: tv-remote-0.261213.0.apk.
+    applicationVariants.all { variant ->
+        variant.outputs.all {
+            outputFileName = "tv-remote-${variant.versionName}.apk"
         }
     }
 

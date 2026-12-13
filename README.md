@@ -29,12 +29,28 @@ Don't disable it when debloating. If pairing stops working, clear that app's sto
 Code: `Proto` (minimal protobuf), `Pairing`, `RemoteConnection`, `Identity` (client certificate)
 are plain Java and unit-tested on the JVM; `MainActivity`, `Devices`, `Discovery` are the Android UI.
 
+## Switching on from standby
+
+Both TVs leave the network about 10 seconds after standby, so the remote key no longer reaches them.
+Power then sends a Wake-on-LAN packet instead: hold the TV's name, choose *Wake-on-LAN (MAC address)*
+and enter the TV's MAC address (the router's device list shows it). The TV must allow it: on Android TV
+the setting for network standby or Wake-on-LAN must be on; on Google TV the energy mode that keeps the
+network in standby (for example *Optimised*), and on Wi-Fi the device MAC rather than a random one.
+
+If the router gives a TV a new address, the app looks for it on the network and takes the TV whose
+certificate matches the pairing; *Change address* in the same menu sets it by hand.
+
 ## Build
 
 CI (`.github/workflows/build.yml`) runs the tests, lint and a signed release build on every push,
 and uploads the APK as the `tv-remote-apk` artifact. Locally: JDK 17 and Android SDK 34,
 then `./gradlew testReleaseUnitTest lintRelease assembleRelease` (signed with the debug key
 unless `SIGNING_KEYSTORE` and friends are set).
+
+The version is `0.YYMMDD.N`, worked out from git at build time by `tools/build-version.sh`
+(UTC date of the commit, N = its place among that day's commits on main). A build from another
+branch or with uncommitted changes ends in `-dev`. The APK is named `tv-remote-<version>.apk`.
+Never edit a version by hand; `version.properties` is only the fallback for builds without git.
 
 Protocol reference: [androidtvremote2](https://github.com/tronikos/androidtvremote2) (Apache-2.0),
 whose message layout this app re-implements by hand.

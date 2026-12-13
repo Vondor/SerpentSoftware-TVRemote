@@ -67,6 +67,7 @@
             android:orientation="horizontal">
 
             <ImageButton
+                android:id="@+id/power"
                 style="@style/IconKey"
                 android:layout_margin="0dp"
                 android:background="@drawable/btn_power"

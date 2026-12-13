@@ -28,11 +28,14 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import javax.net.ssl.SSLSocket;
 
 /**
  * The remote. All network work runs on one background thread ({@link #net}), so
@@ -42,6 +45,10 @@ public class MainActivity extends Activity {
     private static final long REPEAT_DELAY_MS = 400, REPEAT_INTERVAL_MS = 110;
     private static final String LAUNCH_SETTINGS = "com.android.tv.settings", LAUNCH_INPUTS = "com.gathin.tvhome.inputs";
     private static final long RECONNECT_MIN_MS = 1000, RECONNECT_MAX_MS = 30000;
+    /** After a wake packet: when to look for the TV again (it is back on the network in about 5 s). */
+    private static final long WAKE_RECONNECT_MS = 3000;
+    /** How long to look for a TV that answers no more at its saved address. */
+    private static final long RELOCATE_MS = 8000;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService net = Executors.newSingleThreadExecutor();
@@ -50,6 +57,9 @@ public class MainActivity extends Activity {
 
     private Devices devices;
     private Discovery discovery;
+    /** Its own discovery, so looking for a moved TV never disturbs the "+" dialog's search. */
+    private Discovery relocator;
+    private boolean relocating;
     private LinearLayout tvBar;
     private TextView status, appsTitle, appsCount, appsHint;
     private LinearLayout appGrid;
@@ -69,6 +79,8 @@ public class MainActivity extends Activity {
     private long reconnectDelayMs = RECONNECT_MIN_MS;
     private final Runnable reconnect = () -> net.execute(this::reconnectNow);
     private volatile boolean started;
+    /** The TV's last reported power state: null while unknown. */
+    private volatile Boolean tvOn;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -76,6 +88,7 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         devices = new Devices(this);
         discovery = new Discovery(this);
+        relocator = new Discovery(this);
         tvBar = findViewById(R.id.tvBar);
         status = findViewById(R.id.status);
         appsTitle = findViewById(R.id.appsTitle);
@@ -96,6 +109,11 @@ public class MainActivity extends Activity {
             haptic(v);
             sendKey(KeyEvent.KEYCODE_SETTINGS, v);
             return true;
+        });
+        // Power wakes a TV in standby that has left the network with Wake-on-LAN (replaces the plain key).
+        findViewById(R.id.power).setOnClickListener(v -> {
+            haptic(v);
+            pressPower(v);
         });
         findViewById(R.id.input).setOnClickListener(v -> {
             haptic(v);
@@ -129,6 +147,7 @@ public class MainActivity extends Activity {
         generation++;
         net.execute(this::closeConnection);
         discovery.stop();
+        stopRelocating();
     }
 
     @Override
@@ -281,6 +300,124 @@ public class MainActivity extends Activity {
         });
     }
 
+    // ---- power and wake ----
+
+    /**
+     * Power toggles the TV while it is connected and on. A TV in standby has left the network after
+     * about 10 s; then Power sends a Wake-on-LAN packet to its MAC address and connects again.
+     */
+    private void pressPower(View pressed) {
+        Devices.Tv tv = devices.current();
+        if (tv == null || !tv.paired()) {
+            showStatus();
+            Highlight.flash(pressed, false);
+            return;
+        }
+        boolean knownOff = Boolean.FALSE.equals(tvOn);
+        String mac = tv.mac, host = tv.host;
+        net.execute(() -> {
+            boolean open = conn != null && conn.isOpen();
+            if (open && !knownOff) {
+                try {
+                    conn.key(KeyEvent.KEYCODE_POWER);
+                    main.post(() -> Highlight.flash(pressed, true));
+                    return;
+                } catch (IOException e) {
+                    closeConnection();
+                    open = false;
+                }
+            }
+            if (mac != null) {
+                boolean ok;
+                try {
+                    Wol.send(mac, host);
+                    ok = true;
+                } catch (IOException e) {
+                    ok = false;
+                }
+                // Still connected in the first seconds of standby: the key wakes it at once.
+                if (open) {
+                    try {
+                        conn.key(KeyEvent.KEYCODE_WAKEUP);
+                    } catch (IOException e) {
+                        closeConnection();
+                    }
+                }
+                boolean sent = ok;
+                main.post(() -> {
+                    Highlight.flash(pressed, sent);
+                    if (!sent) return;
+                    setStatus(getString(R.string.status_waking, tv.name));
+                    reconnectDelayMs = RECONNECT_MIN_MS;
+                    main.removeCallbacks(reconnect);
+                    main.postDelayed(reconnect, WAKE_RECONNECT_MS);
+                });
+                return;
+            }
+            // No MAC address: only the key, which reaches the TV while it is still on the network.
+            if (!open) openConnection(generation);
+            boolean sent = false;
+            if (conn != null && conn.isOpen()) {
+                try {
+                    conn.key(KeyEvent.KEYCODE_POWER);
+                    sent = true;
+                } catch (IOException e) {
+                    closeConnection();
+                }
+            }
+            boolean ok = sent;
+            main.post(() -> {
+                Highlight.flash(pressed, ok);
+                if (!ok) Toast.makeText(this, getString(R.string.wake_no_mac, tv.name), Toast.LENGTH_LONG).show();
+            });
+        });
+    }
+
+    // ---- a TV that moved to another address ----
+
+    /**
+     * Main thread. The TV answers no more at its saved address: look for Android TVs on the network and
+     * take the one whose certificate matches the paired one (a new router lease changes the address).
+     */
+    private void relocate(Devices.Tv tv) {
+        if (relocating || !tv.paired()) return;
+        relocating = true;
+        String pin = tv.pin, old = tv.host;
+        relocator.start((name, host) -> {
+            if (host.equals(old)) return;
+            io.execute(() -> {
+                if (!sameTv(pin, host)) return;
+                main.post(() -> {
+                    if (!relocating || !old.equals(tv.host) || !pin.equals(tv.pin)) return;
+                    stopRelocating();
+                    tv.host = host;
+                    devices.save();
+                    Toast.makeText(this, getString(R.string.tv_moved, tv.name, host), Toast.LENGTH_SHORT).show();
+                    if (tv == devices.current()) connect();
+                });
+            });
+        });
+        main.postDelayed(this::stopRelocating, RELOCATE_MS);
+    }
+
+    private void stopRelocating() {
+        if (!relocating) return;
+        relocating = false;
+        relocator.stop();
+    }
+
+    /** Any thread. True if the TV at host shows the certificate this phone paired with. */
+    private boolean sameTv(String pin, String host) {
+        try (SSLSocket s = (SSLSocket) identity().socketFactory(pin).createSocket()) {
+            s.connect(new InetSocketAddress(host, RemoteConnection.PORT), 3000);
+            s.setSoTimeout(3000);
+            s.startHandshake();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     // ---- connection ----
 
     private void connect() {
@@ -304,6 +441,7 @@ public class MainActivity extends Activity {
         });
         int id = ++connCounter;
         currentConnId = id;
+        tvOn = null;
         try {
             conn = RemoteConnection.open(identity().socketFactory(tv.pin), tv.host, Build.MODEL,
                     Build.MANUFACTURER, new ConnListener(gen, id, tv));
@@ -328,6 +466,7 @@ public class MainActivity extends Activity {
                 if (gen != generation) return;
                 setStatus(getString(R.string.status_unreachable, tv.name));
                 scheduleReconnect();
+                relocate(tv);
             });
         }
     }
@@ -352,7 +491,7 @@ public class MainActivity extends Activity {
         reconnectDelayMs = Math.min(RECONNECT_MAX_MS, reconnectDelayMs * 2);
     }
 
-    private Identity identity() throws Exception {
+    private synchronized Identity identity() throws Exception {
         if (identity == null) identity = Identity.loadOrCreate(getFilesDir());
         return identity;
     }
@@ -381,6 +520,7 @@ public class MainActivity extends Activity {
 
         @Override
         public void onPower(boolean on) {
+            ui(() -> tvOn = on);
             ui(() -> setStatus(getString(on ? R.string.status_connected : R.string.status_off, tv.name)));
         }
 
@@ -580,11 +720,30 @@ public class MainActivity extends Activity {
 
     private void showTvMenu(Devices.Tv tv) {
         String[] items = {getString(R.string.tv_menu_pair), getString(R.string.tv_menu_rename),
+                getString(R.string.tv_menu_address), getString(R.string.tv_menu_mac),
                 getString(R.string.tv_menu_remove)};
         new AlertDialog.Builder(this)
-                .setTitle(tv.name + "  ·  " + tv.host)
+                .setTitle(tv.name + "  ·  " + tv.host + (tv.mac != null ? "\n" + tv.mac : ""))
                 .setItems(items, (d, which) -> {
-                    if (which == 0) {
+                    if (which == 2) {
+                        askText(getString(R.string.manual_title), tv.host,
+                                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, host -> {
+                                    tv.host = host.trim();
+                                    devices.save();
+                                    if (tv == devices.current()) connect();
+                                });
+                    } else if (which == 3) {
+                        askText(getString(R.string.mac_title, tv.name), tv.mac != null ? tv.mac : "",
+                                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, text -> {
+                                    String mac = Wol.normalize(text);
+                                    if (mac == null && !text.trim().isEmpty()) {
+                                        Toast.makeText(this, R.string.mac_invalid, Toast.LENGTH_LONG).show();
+                                        return;
+                                    }
+                                    tv.mac = mac;
+                                    devices.save();
+                                });
+                    } else if (which == 0) {
                         devices.selected = devices.list.indexOf(tv);
                         devices.save();
                         buildTvBar();
