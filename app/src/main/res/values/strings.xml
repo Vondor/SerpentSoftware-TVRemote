@@ -29,7 +29,9 @@
     <string name="volume_muted">Muted</string>
 
     <string name="find_title">Add a TV</string>
-    <string name="find_searching">Searching the Wi-Fi… TVs appear here.</string>
+    <string name="find_searching">Searching the Wi-Fi… TVs appear below.</string>
+    <string name="find_none">No TV found yet. Still searching; you can also enter the IP address.</string>
+    <string name="find_found">%1$d found. Tap one to add it.</string>
     <string name="find_manual">Enter IP address</string>
     <string name="manual_title">TV IP address</string>
     <string name="name_title">Name for this TV</string>

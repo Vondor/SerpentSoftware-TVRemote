@@ -383,7 +383,7 @@ public class MainActivity extends Activity {
         if (relocating || !tv.paired()) return;
         relocating = true;
         String pin = tv.pin, old = tv.host;
-        relocator.start((name, host) -> {
+        relocator.start((name, host, castOnly) -> {
             if (host.equals(old)) return;
             io.execute(() -> {
                 if (!sameTv(pin, host)) return;
@@ -768,33 +768,82 @@ public class MainActivity extends Activity {
 
     // ---- adding a TV ----
 
+    private static final long FIND_HINT_MS = 10000;
+
+    /**
+     * Lists the TVs found on the network. The status line sits above the list in a custom view:
+     * an AlertDialog with both a message and a list shows only the message.
+     */
     private void showFindDialog() {
         List<String> labels = new ArrayList<>();
         List<String[]> found = new ArrayList<>();
+        List<String> seen = new ArrayList<>();
         ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, labels);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        TextView state = new TextView(this);
+        state.setText(R.string.find_searching);
+        state.setTextColor(getColor(R.color.text));
+        state.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        state.setAlpha(0.7f);
+        state.setPadding(dp(24), dp(4), dp(24), dp(8));
+        box.addView(state);
+        android.widget.ListView list = new android.widget.ListView(this);
+        list.setAdapter(adapter);
+        box.addView(list, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        Runnable hint = () -> state.setText(labels.isEmpty() ? getString(R.string.find_none)
+                : getString(R.string.find_found, labels.size()));
         AlertDialog dialog = new AlertDialog.Builder(this)
                 .setTitle(R.string.find_title)
-                .setMessage(R.string.find_searching)
-                .setAdapter(adapter, null)
+                .setView(box)
                 .setNeutralButton(R.string.find_manual, (d, w) -> askText(getString(R.string.manual_title),
                         "192.168.", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
                         host -> askName(host, host)))
                 .setNegativeButton(R.string.cancel, null)
-                .setOnDismissListener(d -> discovery.stop())
+                .setOnDismissListener(d -> {
+                    main.removeCallbacks(hint);
+                    discovery.stop();
+                })
                 .create();
-        dialog.getListView().setOnItemClickListener((p, v, pos, id) -> {
+        list.setOnItemClickListener((p, v, pos, id) -> {
             dialog.dismiss();
             String[] f = found.get(pos);
             askName(f[0], f[1]);
         });
         dialog.show();
-        discovery.start((name, host) -> {
-            for (String[] f : found) if (f[1].equals(host)) return;
-            found.add(new String[] {name, host});
-            Devices.Tv known = devices.byHost(host);
-            labels.add(name + "\n" + host + (known != null ? "  ✓ " + known.name : ""));
-            adapter.notifyDataSetChanged();
+        main.postDelayed(hint, FIND_HINT_MS);
+        discovery.start((name, host, castOnly) -> {
+            if (seen.contains(host)) return;
+            seen.add(host);
+            Runnable add = () -> {
+                if (!dialog.isShowing()) return;
+                found.add(new String[] {name, host});
+                Devices.Tv known = devices.byHost(host);
+                labels.add(name + "\n" + host + (known != null ? "  ✓ " + known.name : ""));
+                adapter.notifyDataSetChanged();
+                if (state.getText().toString().equals(getString(R.string.find_none))) hint.run();
+            };
+            if (!castOnly) {
+                add.run();
+                return;
+            }
+            // A Cast device is only a TV for this app if its remote port answers (not a speaker or a stick
+            // without the remote service).
+            io.execute(() -> {
+                if (remotePortOpen(host)) main.post(add);
+            });
         });
+    }
+
+    /** Any thread. True if the Android TV Remote command port answers at host. */
+    private static boolean remotePortOpen(String host) {
+        try (java.net.Socket s = new java.net.Socket()) {
+            s.connect(new InetSocketAddress(host, RemoteConnection.PORT), 1500);
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     private void askName(String suggested, String host) {

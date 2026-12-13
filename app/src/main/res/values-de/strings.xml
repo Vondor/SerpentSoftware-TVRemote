@@ -29,7 +29,9 @@
     <string name="volume_muted">Stumm</string>
 
     <string name="find_title">Fernseher hinzufügen</string>
-    <string name="find_searching">Suche im WLAN… gefundene Geräte erscheinen hier.</string>
+    <string name="find_searching">Suche im WLAN… gefundene Fernseher erscheinen darunter.</string>
+    <string name="find_none">Noch kein Fernseher gefunden. Die Suche läuft weiter, du kannst auch die IP-Adresse eingeben.</string>
+    <string name="find_found">%1$d gefunden. Antippen zum Hinzufügen.</string>
     <string name="find_manual">IP-Adresse eingeben</string>
     <string name="manual_title">IP-Adresse des Fernsehers</string>
     <string name="name_title">Name für diesen Fernseher</string>
