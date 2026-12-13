@@ -1,4 +1,4 @@
-package de.vondor.tvremote;
+package de.serpentsoftware.tvremote;
 
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;

@@ -1,4 +1,4 @@
-package de.vondor.tvremote;
+package de.serpentsoftware.tvremote;
 
 import java.io.Closeable;
 import java.io.IOException;

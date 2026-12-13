@@ -1,4 +1,4 @@
-package de.vondor.tvremote;
+package de.serpentsoftware.tvremote;
 
 import android.app.Activity;
 import android.app.AlertDialog;

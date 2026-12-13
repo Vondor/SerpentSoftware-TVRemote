@@ -12,7 +12,8 @@ Unofficial, not affiliated with Google.
 
 ## Install
 
-Download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
+Testers get the app from Google Play and updates arrive by themselves ([docs/google-play.md](docs/google-play.md)).
+Otherwise: download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
 (allow installing from that app once), or build it yourself (below). Releases are signed with the
 author's own key; check it with `apksigner verify --print-certs` before installing an update.
 
@@ -20,7 +21,7 @@ On first start tap **+**: TVs on the Wi-Fi are listed, or enter the TV's IP addr
 6-character code; type it in and you're paired.
 
 **Permissions:** `INTERNET` and `ACCESS_NETWORK_STATE`, for the home network only. The app talks to
-your TVs and nothing else: no accounts, no analytics, no servers.
+your TVs and nothing else: no accounts, no analytics, no servers ([privacy policy](docs/privacy.md)).
 
 - Several TVs, switch with one tap (long-press a TV for pair again / rename / remove)
 - Finds TVs on the Wi-Fi by itself (`_androidtvremote2._tcp`), or enter an IP
@@ -63,7 +64,7 @@ certificate matches the pairing; *Change address* in the same menu sets it by ha
 
 CI (`.github/workflows/build.yml`) runs the tests, lint and a release build on every push and pull
 request, and uploads the APK as the `tv-remote-apk` artifact (signed with the CI's debug key; releases
-are built and signed by the maintainer). Locally: JDK 17 and Android SDK 34,
+are built and signed by the maintainer). Locally: JDK 17 and Android SDK 36,
 then `./gradlew testReleaseUnitTest lintRelease assembleRelease` (signed with the debug key
 unless `SIGNING_KEYSTORE` and friends are set).
 

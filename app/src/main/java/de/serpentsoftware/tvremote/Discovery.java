@@ -1,4 +1,4 @@
-package de.vondor.tvremote;
+package de.serpentsoftware.tvremote;
 
 import android.content.Context;
 import android.net.nsd.NsdManager;
