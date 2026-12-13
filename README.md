@@ -77,4 +77,5 @@ whose message layout this app re-implements by hand.
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+GPL-3.0-or-later, see [LICENSE](LICENSE). Copyright (C) 2026 Vondor (SerpentSoftware).
+Changed versions that you share must stay under the same licence, with their source.
