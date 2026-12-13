@@ -476,16 +476,14 @@ public class MainActivity extends Activity {
             main.post(() -> {
                 if (gen == generation && id == currentConnId) {
                     reconnectDelayMs = RECONNECT_MIN_MS;
+                    rejections.remove(tv);
                     setStatus(getString(R.string.status_connected, tv.name));
                 }
             });
         } catch (RemoteConnection.NotPairedException e) {
             currentConnId = 0;
             main.post(() -> {
-                tv.pin = null;
-                devices.save();
-                buildTvBar();
-                showStatus();
+                if (gen == generation) rejected(tv);
             });
         } catch (Exception e) {
             currentConnId = 0;
@@ -565,10 +563,9 @@ public class MainActivity extends Activity {
         public void onClosed(Exception cause) {
             if (cause instanceof RemoteConnection.NotPairedException) {
                 ui(() -> {
-                    tv.pin = null;
-                    devices.save();
-                    buildTvBar();
-                    showStatus();
+                    currentConnId = 0;
+                    setVolume("");
+                    if (started) rejected(tv);
                 });
             } else {
                 ui(() -> {
@@ -580,6 +577,40 @@ public class MainActivity extends Activity {
                 });
             }
         }
+    }
+
+    /** How often in a row each TV refused this phone; reset by the next accepted connection. */
+    private final java.util.Map<Devices.Tv, Integer> rejections = new java.util.HashMap<>();
+    private static final int REJECTIONS_BEFORE_ASKING = 3;
+    private AlertDialog repairDialog;
+
+    /**
+     * Main thread. The TV refused this phone, or showed another certificate. The pairing is never deleted
+     * here: a TV waking from standby can refuse a connection or two. After three refusals in a row the
+     * app asks whether to pair again.
+     */
+    private void rejected(Devices.Tv tv) {
+        int n = rejections.getOrDefault(tv, 0) + 1;
+        rejections.put(tv, n);
+        if (n < REJECTIONS_BEFORE_ASKING) {
+            setStatus(getString(R.string.status_connecting, tv.name));
+            scheduleReconnect();
+            return;
+        }
+        setStatus(getString(R.string.status_refused, tv.name));
+        if (repairDialog != null && repairDialog.isShowing()) return;
+        repairDialog = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.repair_title, tv.name))
+                .setMessage(R.string.repair_message)
+                .setPositiveButton(R.string.tv_menu_pair, (d, w) -> {
+                    rejections.remove(tv);
+                    startPairing(tv);
+                })
+                .setNegativeButton(R.string.repair_later, (d, w) -> {
+                    rejections.remove(tv);
+                    scheduleReconnect();
+                })
+                .show();
     }
 
     private void showStatus() {
