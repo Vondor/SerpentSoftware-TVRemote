@@ -1,0 +1,22 @@
+name: Bug
+description: Something in the remote does not work
+labels: [fix]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: input
+    id: devices
+    attributes:
+      label: Phone and TV
+      description: Phone model and Android version, TV model and Android / Google TV version, app version (shown at the bottom of the app). No IP or MAC addresses.
+    validations:
+      required: true
+  - type: input
+    id: madeby
+    attributes:
+      label: Made by
+      description: You, or the AI that wrote this issue for you (tool and model).
