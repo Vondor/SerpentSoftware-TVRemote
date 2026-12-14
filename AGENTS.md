@@ -7,21 +7,21 @@ work log, versioning, repository settings) live in the team's Agent-Teams reposi
 
 ## What this is
 
-A plain-Java Android phone remote (package `de.vondor.tvremote`, `minSdk` 26, no dependencies) for
+A plain-Java Android phone remote (package `de.serpentsoftware.tvremote`, `minSdk` 26, no dependencies) for
 Android TV and Google TV over Google's Android TV Remote protocol v2: pairing on port 6467, commands on
 6466. Optional extras: the app grid over plain HTTP on port 6470 from the launcher fork
 (`Vondor/cleanyourtv`, branch `vetro-look-my-tokyo`, theme key `share_apps`), and Wake-on-LAN.
 
 | Path | What |
 |---|---|
-| `app/src/main/java/de/vondor/tvremote/` | `Proto`, `Pairing`, `RemoteConnection`, `Identity` (protocol, unit-tested on the JVM); `Wol`; `Devices`, `Discovery`, `TvApps`, `Highlight`, `MainActivity` (UI) |
+| `app/src/main/java/de/serpentsoftware/tvremote/` | `Proto`, `Pairing`, `RemoteConnection`, `Identity` (protocol, unit-tested on the JVM); `Wol`; `Devices`, `Discovery`, `TvApps`, `Highlight`, `MainActivity` (UI) |
 | `app/src/test/` | JUnit tests, run with `testReleaseUnitTest` |
 | `tools/build-version.sh` | the version, see below |
 | `.github/workflows/build.yml` | CI: tests, lint, release build, APK artifact |
 
 ## Before a pull request
 
-- JDK 17 (not newer: Gradle 8.14) and Android SDK 34:
+- JDK 17 (not newer: Gradle 8.14) and Android SDK 36:
   `./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease`. Lint stays at zero errors.
 - A layout change is checked on a 360 dp wide phone (a render or a screenshot) before it is handed over:
   no text glyphs as icons, `baselineAligned="false"` on button rows, no `layout_margin` in a style.

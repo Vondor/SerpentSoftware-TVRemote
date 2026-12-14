@@ -8,13 +8,13 @@ def buildVersion = providers.exec {
 }.standardOutput.asText.get().trim().split(" ")
 
 android {
-    namespace "de.vondor.tvremote"
-    compileSdk 34
+    namespace "de.serpentsoftware.tvremote"
+    compileSdk 36
 
     defaultConfig {
-        applicationId "de.vondor.tvremote"
+        applicationId "de.serpentsoftware.tvremote"
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         // <major>.YYMMDD.N from git, see tools/build-version.sh. Never edit these by hand.
         versionCode buildVersion[1].toInteger()
         versionName buildVersion[0]

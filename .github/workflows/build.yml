@@ -11,6 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      # Builds of main go to Google Play's internal test track once both secrets exist
+      # (docs/google-play.md). Without them this workflow only builds.
+      PLAY_READY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.SIGNING_KEYSTORE_B64 != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,13 +40,15 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease
+        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease bundleRelease
 
-      - name: Collect APK
-        # The build names it tv-remote-<version>.apk (tools/build-version.sh).
+      - name: Collect APK and AAB
+        # The build names the APK tv-remote-<version>.apk (tools/build-version.sh); the AAB gets the same name.
         run: |
           mkdir out
           cp app/build/outputs/apk/release/tv-remote-*.apk out/
+          apk=$(basename out/tv-remote-*.apk .apk)
+          cp app/build/outputs/bundle/release/app-release.aab "out/$apk.aab"
           ls -l out
 
       - uses: actions/upload-artifact@v4
@@ -50,3 +56,21 @@ jobs:
           name: tv-remote-apk
           path: out/*.apk
           if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-remote-aab
+          path: out/*.aab
+          if-no-files-found: error
+
+      - name: Upload to Google Play (internal testing)
+        # Testers get every main build as a normal Play update. Moving a build on to closed testing or
+        # production stays a human step in Play Console.
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PLAY_READY == 'true'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: de.serpentsoftware.tvremote
+          releaseFiles: out/*.aab
+          track: internal
+          status: completed
