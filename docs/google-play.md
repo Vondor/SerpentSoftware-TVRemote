@@ -1,12 +1,16 @@
 # Google Play
 
+**Internal test only.** The app stays in Play's internal test, for the maintainer's own devices, and is not
+published in the store: its Input button and app grid need the launcher fork (`Vondor/cleanyourtv`, branch
+`vetro-look-my-tokyo`), which other people's TVs don't have.
+
 **Status (30 December 2026):** the signing secrets (step 1) are set; steps 2 to 6 are open, so nothing has
 been uploaded to Google Play yet.
 
 Once the setup below is done, builds of `main` go to Google Play's **internal testing** track by themselves
 (`.github/workflows/build.yml`, step "Upload to Google Play"). Testers install the app once from Play
-and then get every update like any other Play app. Moving a build to closed testing or production
-stays a step done by hand in Play Console.
+and then get every update like any other Play app. Every merge to `main` is such
+an update, also one that changes only documents.
 
 The step runs only when the repository has both the signing secrets and `PLAY_SERVICE_ACCOUNT_JSON`.
 
@@ -29,18 +33,22 @@ The step runs only when the repository has both the signing secrets and `PLAY_SE
    `https://github.com/Vondor/SerpentSoftware-TVRemote/blob/main/docs/privacy.md`; Data safety: no data
    collected, no data shared; Ads: no; content rating questionnaire; target audience 18+ (or all ages);
    store listing with icon 512x512, feature graphic 1024x500 and at least two phone screenshots.
+   While Play lists the app as a draft, its API refuses finished releases ("Only releases with status draft
+   may be created on draft app"), so automatic uploads may need this step even for the internal test.
 5. **Service account.** In Google Cloud Console: create a project, enable the *Google Play Android
-   Developer API*, create a service account and a JSON key for it. In Play Console > Users and
-   permissions > Invite new users: the service account's e-mail, with access to this app and the right
-   to release to testing tracks. Add the JSON file's content as the secret `PLAY_SERVICE_ACCOUNT_JSON`,
-   then delete the downloaded file.
+   Developer API*, create a service account without any project role, and under Keys > Add key > Create new
+   key a JSON key for it. In Play Console > Users and permissions > Invite new users: the service account's
+   e-mail, with access to this app only and the permissions to view app information and to release to testing
+   tracks, never to production. Add the JSON file's content as the secret `PLAY_SERVICE_ACCOUNT_JSON`, then
+   delete the downloaded file.
 6. **Testers.** Testing > Internal testing > Testers: create an e-mail list with the Google accounts
    of up to 100 testers, save, and send them the opt-in link. Each tester opens it on the phone,
    accepts, and installs from Play.
 
-## Going public
+## If the app ever goes public
 
-A personal developer account needs a closed test with at least 12 testers who stay opted in for 14
+This needs a new decision by the maintainer, and the app would first have to hide what a TV doesn't support.
+A personal developer account created after 13 November 2023 also needs a closed test with at least 12 testers who stay opted in for 14
 days in a row before Production can be requested
 ([Play Console Help](https://support.google.com/googleplay/android-developer/answer/14151465)).
 Internal testing has no such wait.

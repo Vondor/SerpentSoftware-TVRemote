@@ -12,8 +12,13 @@ Unofficial, not affiliated with Google.
 
 ## Install
 
-The app is not on Google Play yet; the steps to get it there are in [docs/google-play.md](docs/google-play.md).
-Until then: download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
+**Made for TVs with the author's launcher build.** The Input button and the app grid work only with the
+[launcher fork, branch `vetro-look-my-tokyo`](https://github.com/Vondor/cleanyourtv/tree/vetro-look-my-tokyo);
+the Settings button may need it too, depending on the TV. The original launcher's main branch does not have
+these parts. That is why the app is not offered publicly on Google Play: it is meant for Play's internal test
+only, for the maintainer's own devices ([docs/google-play.md](docs/google-play.md)).
+
+To try it anyway, download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
 (allow installing from that app once), or build it yourself (below). Releases are signed with the
 author's own key; check it with `apksigner verify --print-certs` before installing an update.
 
@@ -30,7 +35,7 @@ your TVs and nothing else: no accounts, no analytics, no servers ([privacy polic
 - Type text into the TV's search fields from the phone keyboard
 - Under the controls, a grid of the TV's apps as its Home screen shows them; a tap opens the app on the TV
   (needs the [launcher fork](https://github.com/Vondor/cleanyourtv/tree/vetro-look-my-tokyo) with the theme
-  key `share_apps`; Settings and Inputs open through it too)
+  key `share_apps`; Input needs the fork too, and Settings on some TVs)
 - Power wakes a TV from standby with Wake-on-LAN (see below)
 - No accounts, no cloud, no dependencies; English and German
 
