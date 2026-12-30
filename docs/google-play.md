@@ -9,8 +9,8 @@ been uploaded to Google Play yet.
 
 Once the setup below is done, builds of `main` go to Google Play's **internal testing** track by themselves
 (`.github/workflows/build.yml`, step "Upload to Google Play"). Testers install the app once from Play
-and then get every update like any other Play app. Every merge to `main` is such
-an update, also one that changes only documents.
+and then get every update like any other Play app. A merge that changes only
+documents or GitHub files is not uploaded; to upload anyway, start the *build* workflow by hand on `main`.
 
 The step runs only when the repository has both the signing secrets and `PLAY_SERVICE_ACCOUNT_JSON`.
 
