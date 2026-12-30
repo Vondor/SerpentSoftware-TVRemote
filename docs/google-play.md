@@ -18,8 +18,9 @@ The step runs only when the repository has both the signing secrets and `PLAY_SE
    `SIGNING_KEYSTORE_B64` (`base64 -w0 upload.jks`), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`
    (`upload`) and `SIGNING_KEY_PASSWORD`. Play refuses builds signed with a debug key.
 2. **App entry.** Play Console > Create app: name "SerpentSoftware TV Remote", package name
-   `de.serpentsoftware.tvremote` (permanent, and registered by creating the app), app, free. Accept Play
-   App Signing (Google holds the app signing key; your key is only the upload key).
+   `de.serpentsoftware.tvremote` (permanent, and registered by creating the app), default language
+   English (United Kingdom), en-GB, app, free. Accept Play App Signing (Google holds the
+   app signing key; your key is only the upload key).
 3. **First upload by hand.** Google's API cannot register a new app. Download the `.aab` from the
    [latest release](https://github.com/Vondor/SerpentSoftware-TVRemote/releases/latest) (or `tv-remote-aab`
    from the latest green run of `main` on the Actions tab), then Testing > Internal testing > Create new release,
