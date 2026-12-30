@@ -63,11 +63,28 @@ jobs:
           path: out/*.aab
           if-no-files-found: error
 
+      - name: Did the app change?
+        # A merge that touches only documents or GitHub files is no update for the phones. Anything else
+        # counts as the app, so a new kind of file is never missed. A run started by hand always uploads.
+        id: app
+        if: github.ref == 'refs/heads/main' && env.PLAY_READY == 'true'
+        env:
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = push ] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null &&
+            git diff --quiet "$BEFORE" "$GITHUB_SHA" -- . ':!docs' ':!*.md' ':!.github' ':!LICENSE' ':!.gitignore'
+          then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Only documents or GitHub files changed: no upload." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload to Google Play (internal testing)
-        # Testers get every main build as a normal Play update. Moving a build on to closed testing or
-        # production stays a human step in Play Console.
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PLAY_READY == 'true'
-        uses: r0adkll/upload-google-play@v1
+        # The app stays in the internal test (docs/google-play.md). Pinned to a commit, because this
+        # action gets the Play key.
+        if: steps.app.outputs.changed == 'true'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: de.serpentsoftware.tvremote
