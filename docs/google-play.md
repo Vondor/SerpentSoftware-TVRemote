@@ -4,10 +4,10 @@
 published in the store: its Input button and app grid need the launcher fork (`Vondor/cleanyourtv`, branch
 `vetro-look-my-tokyo`), which other people's TVs don't have.
 
-**Status (30 December 2026):** the signing secrets (step 1) are set; steps 2 to 6 are open, so nothing has
-been uploaded to Google Play yet.
+**Status (30 December 2026):** the setup below is done, and the first automatic upload (0.261230.1) reached the
+internal test.
 
-Once the setup below is done, builds of `main` go to Google Play's **internal testing** track by themselves
+Builds of `main` go to Google Play's **internal testing** track by themselves
 (`.github/workflows/build.yml`, step "Upload to Google Play"). Testers install the app once from Play
 and then get every update like any other Play app. A merge that changes only
 documents or GitHub files is not uploaded; to upload anyway, start the *build* workflow by hand on `main`.
@@ -33,8 +33,9 @@ The step runs only when the repository has both the signing secrets and `PLAY_SE
    `https://github.com/Vondor/SerpentSoftware-TVRemote/blob/main/docs/privacy.md`; Data safety: no data
    collected, no data shared; Ads: no; content rating questionnaire; target audience 18+ (or all ages);
    store listing with icon 512x512, feature graphic 1024x500 and at least two phone screenshots.
-   While Play lists the app as a draft, its API refuses finished releases ("Only releases with status draft
-   may be created on draft app"), so automatic uploads may need this step even for the internal test.
+   Other developers report that Play's API refuses finished releases while the app is a draft ("Only releases
+   with status draft may be created on draft app"). Here, with this step done, the upload worked although Play
+   Console still showed the app as a draft.
 5. **Service account.** In Google Cloud Console: create a project, enable the *Google Play Android
    Developer API*, create a service account without any project role, and under Keys > Add key > Create new
    key a JSON key for it. In Play Console > Users and permissions > Invite new users: the service account's
