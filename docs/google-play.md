@@ -1,6 +1,9 @@
 # Google Play
 
-Builds of `main` go to Google Play's **internal testing** track by themselves
+**Status (30 December 2026):** the signing secrets (step 1) are set; steps 2 to 6 are open, so nothing has
+been uploaded to Google Play yet.
+
+Once the setup below is done, builds of `main` go to Google Play's **internal testing** track by themselves
 (`.github/workflows/build.yml`, step "Upload to Google Play"). Testers install the app once from Play
 and then get every update like any other Play app. Moving a build to closed testing or production
 stays a step done by hand in Play Console.
@@ -14,10 +17,13 @@ The step runs only when the repository has both the signing secrets and `PLAY_SE
    Keep `upload.jks` and its passwords in a password manager. Add the repository secrets
    `SIGNING_KEYSTORE_B64` (`base64 -w0 upload.jks`), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`
    (`upload`) and `SIGNING_KEY_PASSWORD`. Play refuses builds signed with a debug key.
-2. **App entry.** Play Console > Create app: name "SerpentSoftware TV Remote", app, free. Accept Play
-   App Signing (Google holds the app signing key; your key is only the upload key).
-3. **First upload by hand.** Google's API cannot register a new app. Download `tv-remote-aab` from the
-   latest green run of `main` on the Actions tab, then Testing > Internal testing > Create new release,
+2. **App entry.** Play Console > Create app: name "SerpentSoftware TV Remote", package name
+   `de.serpentsoftware.tvremote` (permanent, and registered by creating the app), default language
+   English (United Kingdom), en-GB, app, free. Accept Play App Signing (Google holds the
+   app signing key; your key is only the upload key).
+3. **First upload by hand.** Google's API cannot register a new app. Download the `.aab` from the
+   [latest release](https://github.com/Vondor/SerpentSoftware-TVRemote/releases/latest) (or `tv-remote-aab`
+   from the latest green run of `main` on the Actions tab), then Testing > Internal testing > Create new release,
    upload the `.aab`, and roll it out.
 4. **App content.** Privacy policy URL
    `https://github.com/Vondor/SerpentSoftware-TVRemote/blob/main/docs/privacy.md`; Data safety: no data
@@ -41,5 +47,7 @@ Internal testing has no such wait.
 
 ## Updating from a sideloaded APK
 
-The Play app has its own package name and key, so it installs next to an APK from GitHub Releases
-signed with another key. Uninstall the old one, then pair each TV once more in the Play version.
+Google signs the Play version with its own key, so it cannot update an APK from GitHub Releases, and the
+two cannot be installed side by side: since 0.261215.0 both use the package name
+`de.serpentsoftware.tvremote`. Uninstall the APK first, then install from Play and pair each TV once more.
+(0.261213.5 and older had another package name; uninstall those too.)

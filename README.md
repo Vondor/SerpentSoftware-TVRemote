@@ -12,8 +12,8 @@ Unofficial, not affiliated with Google.
 
 ## Install
 
-Testers get the app from Google Play and updates arrive by themselves ([docs/google-play.md](docs/google-play.md)).
-Otherwise: download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
+The app is not on Google Play yet; the steps to get it there are in [docs/google-play.md](docs/google-play.md).
+Until then: download `tv-remote-<version>.apk` from [Releases](../../releases/latest) and open it on the phone
 (allow installing from that app once), or build it yourself (below). Releases are signed with the
 author's own key; check it with `apksigner verify --print-certs` before installing an update.
 
@@ -63,8 +63,9 @@ certificate matches the pairing; *Change address* in the same menu sets it by ha
 ## Build
 
 CI (`.github/workflows/build.yml`) runs the tests, lint and a release build on every push and pull
-request, and uploads the APK as the `tv-remote-apk` artifact (signed with the CI's debug key; releases
-are built and signed by the maintainer). Locally: JDK 17 and Android SDK 36,
+request, and uploads the APK and the Play bundle as the `tv-remote-apk` and `tv-remote-aab` artifacts. They are signed
+with the release key from the repository secrets; pull requests from forks get no secrets and use the CI's
+debug key. The maintainer publishes the releases. Locally: JDK 17 and Android SDK 36,
 then `./gradlew testReleaseUnitTest lintRelease assembleRelease` (signed with the debug key
 unless `SIGNING_KEYSTORE` and friends are set).
 
