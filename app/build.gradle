@@ -20,8 +20,8 @@ android {
         versionName buildVersion[0]
     }
 
-    // CI signs with the keystore from the repository secrets, so every build can
-    // update the installed app. Without them (local builds) the debug key is used.
+    // CI signs builds of main with the upload key, so each can update the installed app.
+    // Everything else (pull requests, local builds) uses the debug key.
     def ks = System.getenv("SIGNING_KEYSTORE")
     signingConfigs {
         release {

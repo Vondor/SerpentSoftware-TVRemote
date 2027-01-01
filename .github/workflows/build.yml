@@ -7,14 +7,39 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Tests every change without any secret: this APK is signed with the CI's debug key.
   apk:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    env:
-      # Builds of main go to Google Play's internal test track once both secrets exist
-      # (docs/google-play.md). Without them this workflow only builds.
-      PLAY_READY: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON != '' && secrets.SIGNING_KEYSTORE_B64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # tools/build-version.sh counts the day's commits
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Test, lint, build
+        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease bundleRelease
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-remote-debug-signed
+          path: app/build/outputs/apk/release/tv-remote-*.apk
+          if-no-files-found: error
+
+  # Signs with the upload key and uploads to Google Play. The keys are in the environment "play", which only
+  # main may use, so no other branch can read them (docs/google-play.md).
+  play:
+    needs: apk
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    environment: play
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,21 +51,26 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
 
       - name: Signing key
-        # Pull requests from forks get no secrets and fall back to the debug key.
+        # A missing secret stops the build here. Otherwise it would be signed with the debug key.
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_B64 }}
+          STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          fi
+          for name in KEYSTORE_B64 STORE_PASSWORD KEY_ALIAS KEY_PASSWORD PLAY_JSON; do
+            [ -n "${!name}" ] || { echo "::error::Secret for $name is missing, see docs/google-play.md"; exit 1; }
+          done
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "SIGNING_KEYSTORE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Test, lint, build
+      - name: Signed build
         env:
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
-        run: ./gradlew --no-daemon testReleaseUnitTest lintRelease assembleRelease bundleRelease
+        run: ./gradlew --no-daemon assembleRelease bundleRelease
 
       - name: Collect APK and AAB
         # The build names the APK tv-remote-<version>.apk (tools/build-version.sh); the AAB gets the same name.
@@ -67,7 +97,6 @@ jobs:
         # A merge that touches only documents or GitHub files is no update for the phones. Anything else
         # counts as the app, so a new kind of file is never missed. A run started by hand always uploads.
         id: app
-        if: github.ref == 'refs/heads/main' && env.PLAY_READY == 'true'
         env:
           BEFORE: ${{ github.event.before }}
         run: |

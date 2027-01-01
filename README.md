@@ -68,9 +68,9 @@ certificate matches the pairing; *Change address* in the same menu sets it by ha
 ## Build
 
 CI (`.github/workflows/build.yml`) runs the tests, lint and a release build on every push and pull
-request, and uploads the APK and the Play bundle as the `tv-remote-apk` and `tv-remote-aab` artifacts. They are signed
-with the release key from the repository secrets; pull requests from forks get no secrets and use the CI's
-debug key. The maintainer publishes the releases. Locally: JDK 17 and Android SDK 36,
+request. That test APK (`tv-remote-debug-signed`) uses the CI's debug key, so it can't update an installed release.
+Only builds of `main` are signed with the release key; they are the `tv-remote-apk` and `tv-remote-aab` artifacts.
+The maintainer publishes the releases. Locally: JDK 17 and Android SDK 36,
 then `./gradlew testReleaseUnitTest lintRelease assembleRelease` (signed with the debug key
 unless `SIGNING_KEYSTORE` and friends are set).
 

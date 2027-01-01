@@ -12,13 +12,15 @@ Builds of `main` go to Google Play's **internal testing** track by themselves
 and then get every update like any other Play app. A merge that changes only
 documents or GitHub files is not uploaded; to upload anyway, start the *build* workflow by hand on `main`.
 
-The step runs only when the repository has both the signing secrets and `PLAY_SERVICE_ACCOUNT_JSON`.
+The signing key and the Google key are secrets of the GitHub environment `play`, which only `main` may use, so a
+workflow on another branch can't read them. If one is missing, the `play` job stops with an error.
 
 ## One-time setup (maintainer)
 
 1. **Upload key.** On your own computer, never in the repository:
    `keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000`.
-   Keep `upload.jks` and its passwords in a password manager. Add the repository secrets
+   Keep `upload.jks` and its passwords in a password manager. Add these
+   secrets to the environment `play`, not to the repository:
    `SIGNING_KEYSTORE_B64` (`base64 -w0 upload.jks`), `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`
    (`upload`) and `SIGNING_KEY_PASSWORD`. Play refuses builds signed with a debug key.
 2. **App entry.** Play Console > Create app: name "SerpentSoftware TV Remote", package name
@@ -40,7 +42,7 @@ The step runs only when the repository has both the signing secrets and `PLAY_SE
    Developer API*, create a service account without any project role, and under Keys > Add key > Create new
    key a JSON key for it. In Play Console > Users and permissions > Invite new users: the service account's
    e-mail, with access to this app only and the permissions to view app information and to release to testing
-   tracks, never to production. Add the JSON file's content as the secret `PLAY_SERVICE_ACCOUNT_JSON`, then
+   tracks, never to production. Add the JSON file's content to the environment `play` as `PLAY_SERVICE_ACCOUNT_JSON`, then
    delete the downloaded file.
 6. **Testers.** Testing > Internal testing > Testers: create an e-mail list with the Google accounts
    of up to 100 testers, save, and send them the opt-in link. Each tester opens it on the phone,
@@ -60,3 +62,6 @@ Google signs the Play version with its own key, so it cannot update an APK from 
 two cannot be installed side by side: since 0.261215.0 both use the package name
 `de.serpentsoftware.tvremote`. Uninstall the APK first, then install from Play and pair each TV once more.
 (0.261213.5 and older had another package name; uninstall those too.)
+
+The upload key was replaced at the end of December 2026, because the first one was lost. An APK signed with
+the new key can't update 0.261215.0 or older from GitHub either; uninstall that one first. The Play version is not affected.
